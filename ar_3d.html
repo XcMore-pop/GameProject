@@ -1,2059 +1,730 @@
-<!DOCTYPE html>
+html = """<!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>CueAR Pro — Pool & Snooker AR 3D</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <style>
-    :root {
-      --bg: #050911;
-      --glass: rgba(10, 18, 30, 0.78);
-      --glass-strong: rgba(8, 14, 24, 0.92);
-      --border: rgba(52, 211, 153, 0.28);
-      --neon: #34d399;
-      --neon-sky: #38bdf8;
-      --gold: #fbbf24;
-      --danger: #f87171;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-    }
-
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
-      touch-action: none;
-    }
-
-    #viewport {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    video#arCamera {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s ease;
-      z-index: 1;
-    }
-
-    video#arCamera.active {
-      opacity: 0.72;
-    }
-
-    #threeMount {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 2;
-      cursor: grab;
-    }
-
-    #threeMount:active {
-      cursor: grabbing;
-    }
-
-    .glass {
-      background: var(--glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    .btn {
-      background: var(--glass-strong);
-      color: var(--text);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      border-radius: 12px;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.95);
-    }
-
-    .btn:disabled {
-      opacity: 0.42;
-      cursor: not-allowed;
-    }
-
-    .btn.active {
-      border-color: var(--neon);
-      color: var(--neon);
-      box-shadow: 0 0 14px rgba(52, 211, 153, 0.28);
-    }
-
-    .btn.sky.active {
-      border-color: var(--neon-sky);
-      color: var(--neon-sky);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
-    }
-
-    .btn.primary {
-      background: linear-gradient(135deg, #10b981, #0ea5e9);
-      color: #031118;
-      border: none;
-      font-weight: 800;
-    }
-
-    .btn.danger {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(248, 113, 113, 0.4);
-      color: #fecaca;
-    }
-
-    /* Top HUD */
-    .hud-top {
-      position: fixed;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      z-index: 15;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    .top-row {
-      display: flex;
-      align-items: stretch;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .room-box {
-      padding: 7px 10px;
-      min-width: 122px;
-      pointer-events: auto;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 2px;
-    }
-
-    .room-meta {
-      font-size: 10px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .turn-state {
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--neon);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-    }
-
-    .dot-live {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 8px var(--gold);
-      animation: pulse 1.3s infinite ease-in-out;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(0.72); opacity: 0.45; }
-    }
-
-    .score-grid {
-      flex: 1;
-      max-width: 280px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      overflow: hidden;
-      pointer-events: auto;
-    }
-
-    .score-cell {
-      padding: 5px 6px;
-      text-align: center;
-      border-right: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .score-cell:last-child { border-right: none; }
-    .score-cell span { font-size: 9px; color: var(--muted); }
-    .score-cell strong { font-size: 15px; line-height: 1.15; }
-
-    .top-actions {
-      display: flex;
-      gap: 5px;
-      pointer-events: auto;
-    }
-
-    .players-strip {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      pointer-events: auto;
-    }
-
-    .players-strip::-webkit-scrollbar { display: none; }
-
-    .player-chip {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      background: var(--glass-strong);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .player-chip.active {
-      border-color: var(--gold);
-      color: var(--gold);
-      box-shadow: 0 0 12px rgba(251, 191, 36, 0.25);
-    }
-
-    /* AR Calibration Drawer */
-    .ar-drawer {
-      display: none;
-      padding: 10px 12px;
-      pointer-events: auto;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .ar-drawer.open { display: flex; }
-
-    .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px 12px;
-      font-size: 11px;
-    }
-
-    .cal-grid label {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      color: var(--muted);
-    }
-
-    .cal-grid strong { color: var(--neon-sky); }
-
-    /* Toast & Chat Bubbles */
-    .toast {
-      position: fixed;
-      top: 112px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-6px);
-      z-index: 25;
-      padding: 7px 15px;
-      border-radius: 999px;
-      background: rgba(9, 16, 28, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      color: #e0f2fe;
-      font-size: 12px;
-      font-weight: 700;
-      opacity: 0;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .chat-bubbles {
-      position: fixed;
-      top: 152px;
-      right: 12px;
-      z-index: 24;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    .chat-bubble {
-      padding: 6px 12px;
-      border-radius: 14px;
-      background: var(--glass-strong);
-      border: 1px solid rgba(251, 191, 36, 0.45);
-      font-size: 12px;
-      animation: bubblePop 3s forwards ease-out;
-    }
-
-    @keyframes bubblePop {
-      0% { opacity: 0; transform: translateY(10px) scale(0.92); }
-      14% { opacity: 1; transform: translateY(0) scale(1); }
-      82% { opacity: 1; transform: translateY(-2px) scale(1); }
-      100% { opacity: 0; transform: translateY(-14px) scale(0.94); }
-    }
-
-    /* Ball-in-Hand Action */
-    .bih-bar {
-      position: fixed;
-      bottom: 148px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      display: none;
-    }
-
-    .bih-bar.open { display: block; }
-
-    /* Bottom HUD */
-    .hud-bottom {
-      position: fixed;
-      bottom: 10px;
-      left: 10px;
-      right: 10px;
-      z-index: 15;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      pointer-events: none;
-    }
-
-    .angle-bar {
-      padding: 7px 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
-
-    .angle-bar input[type="range"] {
-      flex: 1;
-      accent-color: var(--neon);
-    }
-
-    .dock {
-      display: grid;
-      grid-template-columns: 74px 1fr 104px;
-      gap: 7px;
-      pointer-events: auto;
-    }
-
-    .spin-trigger {
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      cursor: pointer;
-    }
-
-    .spin-mini {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 32% 32%, #ffffff, #cbd5e1);
-      border: 2px solid var(--neon-sky);
-      position: relative;
-    }
-
-    .spin-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #ef4444;
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-    }
-
-    .power-card {
-      padding: 7px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    .power-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .power-card input[type="range"] {
-      width: 100%;
-      accent-color: var(--gold);
-    }
-
-    .shoot-btn {
-      border: none;
-      border-radius: 16px;
-      font-size: 16px;
-      font-weight: 900;
-      color: #09111a;
-      background: linear-gradient(135deg, #fde047, #f59e0b);
-      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
-      cursor: pointer;
-    }
-
-    .shoot-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    /* Modals */
-    .modal {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(2, 6, 15, 0.78);
-      backdrop-filter: blur(10px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-
-    .modal.open { display: flex; }
-
-    .modal-card {
-      width: 100%;
-      max-width: 410px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 16px;
-      border-radius: 20px;
-      background: #0b1322;
-      border: 1px solid rgba(52, 211, 153, 0.28);
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .modal-head h3 {
-      margin: 0;
-      font-size: 16px;
-      color: var(--gold);
-    }
-
-    .row { display: flex; gap: 8px; }
-    .row > * { flex: 1; }
-
-    input, select {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 12px;
-      background: #132036;
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      color: var(--text);
-      font-size: 13px;
-    }
-
-    .spin-pad {
-      width: 184px;
-      height: 184px;
-      margin: 4px auto;
-      border-radius: 50%;
-      background: radial-gradient(circle at 32% 30%, #ffffff, #cbd5e1);
-      border: 3px solid var(--neon-sky);
-      position: relative;
-      touch-action: none;
-    }
-
-    .spin-pad::before {
-      content: "";
-      position: absolute;
-      left: 50%;
-      top: 0;
-      bottom: 0;
-      width: 1px;
-      background: rgba(15, 23, 42, 0.25);
-    }
-
-    .spin-pad::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 0;
-      right: 0;
-      height: 1px;
-      background: rgba(15, 23, 42, 0.25);
-    }
-
-    .spin-marker {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #ef4444;
-      border: 2px solid #fff;
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-    }
-
-    .quick-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-
-    .note {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>CueAR Ultra — Realistic Table & Cue 3D</title>
+<style>
+  :root {
+    --bg: #05080f;
+    --panel: rgba(10, 17, 30, 0.78);
+    --border: rgba(52, 211, 153, 0.25);
+    --accent: #34d399;
+    --sky: #38bdf8;
+    --gold: #fbbf24;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #stage { position: relative; width: 100%; height: 100%; }
+  video#cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.25s; z-index: 0; }
+  video#cam.active { opacity: 0.6; }
+  #threeMount { position: relative; width: 100%; height: 100%; z-index: 1; }
+
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  }
+  .hud-top {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 10;
+    display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; pointer-events: none;
+  }
+  .hud-top > * { pointer-events: auto; }
+  .room-box { padding: 8px 12px; min-width: 136px; }
+  .room-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .room-turn { font-size: 13px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+  .scores { display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; max-width: 320px; flex: 1; }
+  .score-item { padding: 6px 8px; text-align: center; border-right: 1px solid rgba(255,255,255,0.08); }
+  .score-item:last-child { border-right: none; }
+  .score-item span { display: block; font-size: 10px; color: var(--muted); }
+  .score-item strong { font-size: 16px; }
+  .btn-col { display: flex; flex-direction: column; gap: 6px; }
+  .btn {
+    background: var(--panel); color: var(--text); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .btn.active { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, #10b981, #0ea5e9); color: #041016; border: none; font-weight: 800; }
+
+  .toast {
+    position: fixed; top: 88px; left: 50%; transform: translateX(-50%); z-index: 20;
+    padding: 7px 14px; border-radius: 999px; background: rgba(15,23,42,0.92);
+    border: 1px solid rgba(56,189,248,0.45); font-size: 12px; font-weight: 600;
+    opacity: 0; transition: opacity 0.2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  .hud-bottom {
+    position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 10;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .hud-bottom > * { pointer-events: auto; }
+  .bar-row { padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+  .bar-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .dock { display: grid; grid-template-columns: 88px 1fr 122px; gap: 8px; }
+  .spin-card { padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+  .spin-ring { width: 34px; height: 34px; border-radius: 50%; background: #f8fafc; position: relative; border: 2px solid var(--sky); }
+  .spin-pt { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
+  .power-card { padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .power-card input[type=range] { width: 100%; accent-color: var(--gold); }
+  .shoot { border: none; border-radius: 16px; font-size: 15px; font-weight: 800; background: linear-gradient(135deg, #fbbf24, #f97316); color: #090d16; cursor: pointer; }
+  .shoot:disabled { opacity: 0.45; }
+
+  .overlay { position: fixed; inset: 0; z-index: 30; background: rgba(2,6,23,0.78); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .overlay.open { display: flex; }
+  .modal { width: 100%; max-width: 400px; padding: 18px; border-radius: 20px; background: #0f172a; border: 1px solid rgba(148,163,184,0.22); display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  select, input { width: 100%; padding: 9px 11px; border-radius: 12px; background: #1e293b; border: 1px solid rgba(255,255,255,0.12); color: var(--text); }
+  .pad-wrap { display: flex; justify-content: center; }
+  .pad { width: 180px; height: 180px; border-radius: 50%; background: #f8fafc; position: relative; border: 3px solid var(--sky); touch-action: none; }
+  .pad::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #cbd5e1; }
+  .pad::after { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: #cbd5e1; }
+  .marker { width: 16px; height: 16px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events: none; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
-  <div id="viewport">
-    <video id="arCamera" playsinline muted autoplay></video>
-    <div id="threeMount"></div>
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="threeMount"></div>
 
-    <!-- Top HUD -->
-    <div class="hud-top">
-      <div class="top-row">
-        <div class="glass room-box">
-          <div class="room-meta">
-            <span id="hudRoom">ห้อง 420737</span>
-            <span id="hudCap">2/2</span>
-            <span id="hudTimer">30s</span>
-          </div>
-          <div class="turn-state">
-            <span class="dot-live"></span>
-            <span id="hudTurn">ถึงคิวคุณ</span>
-          </div>
-        </div>
-
-        <div class="glass score-grid">
-          <div class="score-cell">
-            <span>ของฉัน</span>
-            <strong id="hudScore" style="color:var(--gold)">0</strong>
-          </div>
-          <div class="score-cell">
-            <span id="hudMidLabel">เบรก</span>
-            <strong id="hudMidVal">0</strong>
-          </div>
-          <div class="score-cell">
-            <span>เป้าหมาย</span>
-            <strong id="hudTarget" style="color:#f87171;font-size:13px">แดง</strong>
-          </div>
-        </div>
-
-        <div class="top-actions">
-          <button class="btn" id="btnAR" title="โหมด AR">AR</button>
-          <button class="btn sky" id="btnCam" title="สลับมุมกล้อง">🎥</button>
-          <button class="btn" id="btnLobby" title="ห้องเล่นกับเพื่อน">ห้อง</button>
-          <button class="btn" id="btnSettings" title="ตั้งค่า">⚙</button>
-        </div>
-      </div>
-
-      <div class="players-strip" id="playersStrip"></div>
-
-      <!-- AR Calibration Drawer -->
-      <div class="glass ar-drawer" id="arDrawer">
-        <div class="modal-head">
-          <span style="font-size:12px;font-weight:700;color:var(--neon)">📐 ปรับวางโต๊ะ AR (Calibration)</span>
-          <div style="display:flex;gap:5px">
-            <button class="btn" id="btnGyro">🧭 ไจโร</button>
-            <button class="btn" id="btnAnchorLock">🔓 ล็อกจุดยึด</button>
-          </div>
-        </div>
-        <div class="cal-grid">
-          <label>ขนาดโต๊ะ: <strong id="lblScale">100%</strong>
-            <input type="range" id="rngScale" min="0.45" max="1.6" step="0.02" value="1" />
-          </label>
-          <label>หมุนโต๊ะ: <strong id="lblRot">0°</strong>
-            <input type="range" id="rngRot" min="-180" max="180" step="1" value="0" />
-          </label>
-          <label>เลื่อน X / Z: <strong id="lblXZ">0, 0</strong>
-            <div class="row">
-              <input type="range" id="rngX" min="-500" max="500" step="10" value="0" />
-              <input type="range" id="rngZ" min="-500" max="500" step="10" value="0" />
-            </div>
-          </label>
-          <label>ความสูง Y: <strong id="lblY">0</strong>
-            <input type="range" id="rngY" min="-300" max="300" step="10" value="0" />
-          </label>
-        </div>
-      </div>
+  <div class="hud-top">
+    <div class="glass room-box">
+      <div class="room-meta"><span id="roomTxt">ห้อง 420737</span><span id="capTxt">2/2</span></div>
+      <div class="room-turn" id="turnTxt">ถึงคิวคุณ</div>
     </div>
-
-    <div class="toast" id="toast">คืนกล้องหาลูกขาว</div>
-    <div class="chat-bubbles" id="chatBubbles"></div>
-
-    <!-- Ball-in-Hand Confirm -->
-    <div class="bih-bar" id="bihBar">
-      <button class="btn primary" id="btnConfirmBIH">✅ ยืนยันตำแหน่งลูกขาว (Ball-in-Hand)</button>
+    <div class="glass scores">
+      <div class="score-item"><span>ของฉัน</span><strong id="scoreTxt">0</strong></div>
+      <div class="score-item"><span>เบรก</span><strong id="breakTxt">0</strong></div>
+      <div class="score-item"><span>เป้าหมาย</span><strong id="targetTxt" style="color:#f87171">แดง</strong></div>
     </div>
-
-    <!-- Bottom HUD -->
-    <div class="hud-bottom">
-      <div class="glass angle-bar">
-        <span style="font-size:11px;color:var(--muted)">มุม</span>
-        <input type="range" id="rngAngle" min="-180" max="180" step="0.4" value="0" />
-        <button class="btn" id="btnLockAim">ล็อกแนว</button>
-        <button class="btn" id="btnRecover">หาลูกขาว</button>
-        <button class="btn" id="btnChatOpen">💬</button>
-      </div>
-
-      <div class="dock">
-        <div class="glass spin-trigger" id="btnSpinOpen">
-          <div class="spin-mini"><div class="spin-dot" id="spinMiniDot"></div></div>
-          <span style="font-size:10px;color:var(--muted)">จุดแทง</span>
-        </div>
-
-        <div class="glass power-card">
-          <div class="power-head">
-            <span>แรงแทง</span>
-            <strong id="lblPower" style="color:var(--gold)">68%</strong>
-          </div>
-          <input type="range" id="rngPower" min="12" max="100" value="68" />
-        </div>
-
-        <button class="shoot-btn" id="btnShoot">แทง</button>
-      </div>
+    <div class="btn-col">
+      <button class="btn" id="btnAR">AR</button>
+      <button class="btn" id="btnCam">มุมกล้อง</button>
+      <button class="btn" id="btnStyle">ผิวโต๊ะ/ไม้</button>
     </div>
   </div>
 
-  <!-- Spin Modal -->
-  <div class="modal" id="spinModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>จุดแทงลูกขาว (Follow / Draw / Side)</h3>
-        <button class="btn" id="closeSpin">✕</button>
+  <div class="toast" id="toast">พร้อมแทง</div>
+
+  <div class="hud-bottom">
+    <div class="glass bar-row">
+      <span style="font-size:12px;color:var(--muted)">มุม</span>
+      <input type="range" id="angleRange" min="-180" max="180" step="0.5" value="0" />
+      <button class="btn" id="btnLobby">ห้อง</button>
+    </div>
+    <div class="dock">
+      <div class="glass spin-card" id="openSpin">
+        <div class="spin-ring"><div class="spin-pt" id="spinPt"></div></div>
+        <span style="font-size:11px;color:var(--muted)">จุดแทง</span>
       </div>
-      <div class="spin-pad" id="spinPad">
-        <div class="spin-marker" id="spinMarker"></div>
+      <div class="glass power-card">
+        <div style="display:flex;justify-content:space-between;font-size:12px"><span>แรงแทง</span><strong id="powerTxt">68%</strong></div>
+        <input type="range" id="powerRange" min="15" max="100" value="68" />
       </div>
-      <div class="note" id="spinDesc" style="text-align:center">ตรงกลาง (Center Ball)</div>
-      <div class="row">
-        <button class="btn" id="btnSpinCenter">ตรงกลาง</button>
-        <button class="btn primary" id="btnSpinApply">ตกลง</button>
-      </div>
+      <button class="shoot" id="btnShoot">แทง</button>
     </div>
   </div>
+</div>
 
-  <!-- Lobby Modal -->
-  <div class="modal" id="lobbyModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>ห้องออนไลน์ & โหมดผู้เล่น</h3>
-        <button class="btn" id="closeLobby">✕</button>
-      </div>
-      <div class="row">
-        <select id="selMode">
-          <option value="snooker">Snooker (สูงสุด 2 คน)</option>
-          <option value="pool">Pool (สูงสุด 6 คน)</option>
-        </select>
-        <input id="inpNick" placeholder="ชื่อผู้เล่น" value="คุณ" maxlength="14" />
-      </div>
-      <div class="row">
-        <input id="inpRoom" placeholder="รหัส 6 หลัก" value="420737" maxlength="6" />
-        <button class="btn primary" id="btnJoinCreate">สร้าง/เข้าห้อง</button>
-      </div>
-      <div class="players-strip" id="lobbyPlayers"></div>
-      <div class="note">
-        ซิงก์ข้ามแท็บในเครื่องผ่าน <code>BroadcastChannel</code> อัตโนมัติ และมี hook <code>CueARRelayStub</code> พร้อมต่อ WebSocket / Supabase Realtime ข้ามเครื่องจริง
-      </div>
+<!-- Spin Modal -->
+<div class="overlay" id="spinModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>จุดแทงลูกขาว</strong>
+      <button class="btn" id="closeSpin">✕</button>
+    </div>
+    <div class="pad-wrap"><div class="pad" id="spinPad"><div class="marker" id="spinMarker"></div></div></div>
+    <div class="row">
+      <button class="btn" id="spinZero">ตรงกลาง</button>
+      <button class="btn primary" id="spinOk">ตกลง</button>
     </div>
   </div>
+</div>
 
-  <!-- Quick Chat Modal -->
-  <div class="modal" id="chatModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>แชทด่วน & อีโมจิ</h3>
-        <button class="btn" id="closeChat">✕</button>
-      </div>
-      <div class="quick-grid">
-        <button class="btn qchat">สวย!</button>
-        <button class="btn qchat">โหดจัด</button>
-        <button class="btn qchat">ดวงล้วนๆ</button>
-        <button class="btn qchat">ใจเย็นๆ</button>
-        <button class="btn qchat">👏 เก่งมาก</button>
-        <button class="btn qchat">🔥 ไฟลุก</button>
-        <button class="btn qchat">😂</button>
-        <button class="btn qchat">😱</button>
-        <button class="btn qchat">🎱</button>
-      </div>
+<!-- Style Modal -->
+<div class="overlay" id="styleModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>ปรับแต่งโต๊ะและไม้คิว</strong>
+      <button class="btn" id="closeStyle">✕</button>
     </div>
+    <label style="font-size:12px;color:var(--muted)">สีผ้าสักหลาด (Baize)</label>
+    <select id="feltSel">
+      <option value="green">เขียวทัวร์นาเมนต์</option>
+      <option value="blue">น้ำเงินพรีเมียม</option>
+      <option value="charcoal">เทาเข้มสโมสร</option>
+    </select>
+    <label style="font-size:12px;color:var(--muted)">ลายไม้คิว (Cue Butt)</label>
+    <select id="cueSel">
+      <option value="rosewood">โรสวูด + เมเปิ้ล</option>
+      <option value="ebony">อีโบนี + ทอง</option>
+      <option value="carbon">คาร์บอนไฟเบอร์</option>
+    </select>
+    <button class="btn primary" id="applyStyle">ใช้งาน</button>
   </div>
+</div>
 
-  <!-- Settings Modal -->
-  <div class="modal" id="settingsModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3>ตั้งค่าโต๊ะ & กติกา</h3>
-        <button class="btn" id="closeSettings">✕</button>
-      </div>
-      <div class="row">
-        <select id="selFelt">
-          <option value="green">ผ้าสักหลาดเขียว</option>
-          <option value="blue">ผ้าสักหลาดน้ำเงิน</option>
-          <option value="charcoal">ผ้าสักหลาดเทาเข้ม</option>
-        </select>
-        <select id="selCue">
-          <option value="maple">ไม้คิวเมเปิ้ล</option>
-          <option value="carbon">ไม้คิวคาร์บอน</option>
-          <option value="gold">ไม้คิวทองโรยัล</option>
-        </select>
-      </div>
-      <div class="row">
-        <button class="btn active" id="btnSound">🔊 เสียง: เปิด</button>
-        <button class="btn active" id="btnHaptic">📳 สั่น: เปิด</button>
-        <button class="btn" id="btnBot">🤖 บอท AI: ปิด</button>
-      </div>
-      <div class="row">
-        <button class="btn primary" id="btnNewRack">🔄 เริ่มเฟรมใหม่</button>
-        <button class="btn danger" id="btnConcede">🏳️ ยอมแพ้เฟรม</button>
-      </div>
+<!-- Lobby Modal -->
+<div class="overlay" id="lobbyModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>ห้องเล่นกับเพื่อน</strong>
+      <button class="btn" id="closeLobby">✕</button>
     </div>
-  </div>
-
-  <!-- Rematch / Game Over Modal -->
-  <div class="modal" id="endModal">
-    <div class="modal-card" style="text-align:center">
-      <div style="font-size:38px">🏆</div>
-      <h3 id="endTitle" style="font-size:20px">ผู้ชนะ!</h3>
-      <div class="note" id="endReason">สรุปผลการแข่งขัน</div>
-      <div id="endScores" style="display:flex;flex-direction:column;gap:5px;text-align:left"></div>
-      <div class="row">
-        <button class="btn primary" id="btnRematch">🔁 เล่นอีกครั้ง</button>
-        <button class="btn" id="btnEndLobby">กลับหน้าห้อง</button>
-      </div>
+    <div class="row">
+      <select id="modeSel">
+        <option value="snooker">Snooker (2 คน)</option>
+        <option value="pool">Pool (สูงสุด 6 คน)</option>
+      </select>
+      <input id="roomInp" value="420737" maxlength="6" />
     </div>
+    <button class="btn primary" id="joinBtn">สร้าง/เข้าห้อง</button>
   </div>
+</div>
 
-  <script>
-  (() => {
-    "use strict";
+<script>
+(() => {
+  const mount = document.getElementById("threeMount");
+  const video = document.getElementById("cam");
+  const toast = document.getElementById("toast");
 
-    // =========================================================================
-    // 0. RELAY HOOK STUB (FOR CROSS-DEVICE WEBSOCKET / SUPABASE REALTIME)
-    // =========================================================================
-    const CueARRelayStub = {
-      channel: ("BroadcastChannel" in window) ? new BroadcastChannel("cuear_pro_sync_v1") : null,
-      remoteSocket: null,
-      onMessage: null,
-      connect(roomCode, url = null) {
-        this.roomCode = roomCode;
-        if (url && "WebSocket" in window) {
-          try {
-            this.remoteSocket = new WebSocket(url);
-            this.remoteSocket.onmessage = (ev) => {
-              const data = JSON.parse(ev.data);
-              if (this.onMessage) this.onMessage(data);
-            };
-          } catch (_) {}
-        }
-      },
-      send(payload) {
-        const msg = { ...payload, room: this.roomCode, ts: Date.now() };
-        if (this.channel) this.channel.postMessage(msg);
-        if (this.remoteSocket && this.remoteSocket.readyState === WebSocket.OPEN) {
-          this.remoteSocket.send(JSON.stringify(msg));
-        }
-      }
-    };
+  const TABLE_W = 3.56, TABLE_D = 1.78, BALL_R = 0.0285;
+  const state = {
+    mode: "snooker",
+    room: "420737",
+    players: ["คุณ", "อาร์ต"],
+    turnIdx: 0,
+    scores: [0, 0],
+    breakScore: 0,
+    target: "แดง",
+    angleDeg: 0,
+    power: 68,
+    spin: { x: 0, y: 0 },
+    draftSpin: { x: 0, y: 0 },
+    phase: "aim", // aim | moving
+    camMode: 0, // 0: follow, 1: top, 2: orbit
+    felt: "green",
+    cueStyle: "rosewood",
+    arActive: false,
+    cueAnim: 0,
+    balls: []
+  };
 
-    // =========================================================================
-    // 1. SYNTHESIZED WEB AUDIO & HAPTIC ENGINE
-    // =========================================================================
-    class AudioHaptic {
-      constructor() {
-        this.ctx = null;
-        this.soundEnabled = true;
-        this.hapticEnabled = true;
-      }
-      unlock() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
-        }
-        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-      }
-      vibrate(pattern) {
-        if (this.hapticEnabled && navigator.vibrate) {
-          try { navigator.vibrate(pattern); } catch (_) {}
-        }
-      }
-      cueHit(powerRatio) {
-        this.vibrate(Math.round(16 + powerRatio * 34));
-        if (!this.soundEnabled || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
+  // Web Audio realistic foley
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let actx = null;
+  function playFoley(type, intensity = 0.6) {
+    try {
+      if (!actx) actx = new AudioCtx();
+      const now = actx.currentTime;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      if (type === "strike") {
         osc.type = "triangle";
-        osc.frequency.setValueAtTime(160 + powerRatio * 110, t);
-        osc.frequency.exponentialRampToValueAtTime(46, t + 0.09);
-        g.gain.setValueAtTime(0.28 + powerRatio * 0.45, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t); osc.stop(t + 0.11);
-      }
-      ballHit(ratio) {
-        if (ratio > 0.35) this.vibrate(9);
-        if (!this.soundEnabled || !this.ctx || ratio < 0.02) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
+        osc.frequency.setValueAtTime(190 + intensity * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.07);
+        gain.gain.setValueAtTime(0.35 * intensity, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      } else if (type === "ball") {
         osc.type = "sine";
-        osc.frequency.setValueAtTime(1720 + Math.random() * 260, t);
-        osc.frequency.exponentialRampToValueAtTime(420, t + 0.042);
-        g.gain.setValueAtTime(Math.min(0.65, ratio * 0.75), t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t); osc.stop(t + 0.055);
-      }
-      railHit(ratio) {
-        if (!this.soundEnabled || !this.ctx || ratio < 0.03) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
+        osc.frequency.setValueAtTime(980 + intensity * 420, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+        gain.gain.setValueAtTime(0.28 * intensity, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      } else if (type === "rail") {
         osc.type = "sine";
-        osc.frequency.setValueAtTime(125, t);
-        osc.frequency.exponentialRampToValueAtTime(40, t + 0.08);
-        g.gain.setValueAtTime(Math.min(0.45, ratio * 0.5), t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t); osc.stop(t + 0.095);
-      }
-      pocketDrop() {
-        this.vibrate([22, 18, 30]);
-        if (!this.soundEnabled || !this.ctx) return;
-        const t = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(300, t);
-        osc.frequency.exponentialRampToValueAtTime(86, t + 0.22);
-        g.gain.setValueAtTime(0.4, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t); osc.stop(t + 0.25);
-      }
-    }
-    const audio = new AudioHaptic();
-
-    // =========================================================================
-    // 2. CONSTANTS & THEMES
-    // =========================================================================
-    const TABLE_W = 1000;
-    const TABLE_L = 2000;
-    const BALL_R = 17.5;
-    const POCKET_R = 39;
-
-    const POCKETS = [
-      { x: -TABLE_W / 2, z: 0, corner: true },
-      { x:  TABLE_W / 2, z: 0, corner: true },
-      { x: -TABLE_W / 2 - 4, z: TABLE_L / 2, corner: false },
-      { x:  TABLE_W / 2 + 4, z: TABLE_L / 2, corner: false },
-      { x: -TABLE_W / 2, z: TABLE_L, corner: true },
-      { x:  TABLE_W / 2, z: TABLE_L, corner: true }
-    ];
-
-    const FELT_PALETTES = {
-      green:    { base: "#157a3c", cushion: "#0f612f" },
-      blue:     { base: "#1d4ed8", cushion: "#1e3a8a" },
-      charcoal: { base: "#334155", cushion: "#1e293b" }
-    };
-
-    const CUE_PALETTES = {
-      maple:  { shaft: 0xe6be8a, butt: 0x24160f },
-      carbon: { shaft: 0x27272a, butt: 0x09090b },
-      gold:   { shaft: 0xfde047, butt: 0x713f12 }
-    };
-
-    const SNOOKER_META = {
-      cue:    { name: "ขาว", pts: 0, color: "#f8fafc" },
-      red:    { name: "แดง", pts: 1, color: "#dc2626" },
-      yellow: { name: "เหลือง", pts: 2, color: "#eab308" },
-      green:  { name: "เขียว", pts: 3, color: "#16a34a" },
-      brown:  { name: "น้ำตาล", pts: 4, color: "#92400e" },
-      blue:   { name: "น้ำเงิน", pts: 5, color: "#2563eb" },
-      pink:   { name: "ชมพู", pts: 6, color: "#ec4899" },
-      black:  { name: "ดำ", pts: 7, color: "#111827" }
-    };
-
-    const POOL_COLORS = {
-      1:"#eab308",2:"#2563eb",3:"#dc2626",4:"#7c3aed",5:"#f97316",6:"#16a34a",7:"#881337",8:"#111827",
-      9:"#eab308",10:"#2563eb",11:"#dc2626",12:"#7c3aed",13:"#f97316",14:"#16a34a",15:"#881337"
-    };
-
-    const COLOR_ORDER = ["yellow", "green", "brown", "blue", "pink", "black"];
-
-    // =========================================================================
-    // 3. STATE
-    // =========================================================================
-    const state = {
-      mode: "snooker",
-      room: "420737",
-      players: [
-        { name: "คุณ", score: 0, group: null },
-        { name: "อาร์ต", score: 0, group: null }
-      ],
-      turnIdx: 0,
-      phase: "AIMING", // AIMING | SHOOTING | SIMULATING | BALL_IN_HAND | FINISHED
-      breakPts: 0,
-      snookerTarget: "red",
-      angle: 0,
-      power: 0.68,
-      spinX: 0, // side (-1..1)
-      spinY: 0, // follow (+1) / draw (-1)
-      draftSpinX: 0,
-      draftSpinY: 0,
-      lockAim: false,
-      botEnabled: false,
-      turnTime: 30,
-      shotAnim: 0,
-      firstHit: null,
-      pottedThisShot: [],
-      balls: [],
-      cueBall: null,
-      cameraMode: "follow", // follow | top | orbit
-      orbitYaw: 0,
-      camPos: { x: 0, y: 330, z: -420 },
-      camShake: 0,
-      arActive: false,
-      arAnchorLocked: false,
-      gyroEnabled: false,
-      gyroYawOffset: 0,
-      feltKey: "green",
-      cueKey: "maple",
-      xrSession: null
-    };
-
-    // =========================================================================
-    // 4. PROCEDURAL PBR-LIKE CANVAS TEXTURES
-    // =========================================================================
-    function makeFeltTextures(hexBase) {
-      const c = document.createElement("canvas");
-      c.width = 256; c.height = 256;
-      const g = c.getContext("2d");
-      g.fillStyle = hexBase;
-      g.fillRect(0, 0, 256, 256);
-
-      const n = document.createElement("canvas");
-      n.width = 256; n.height = 256;
-      const ng = n.getContext("2d");
-      ng.fillStyle = "rgb(128,128,255)";
-      ng.fillRect(0, 0, 256, 256);
-
-      for (let i = 0; i < 6500; i++) {
-        const x = Math.random() * 256;
-        const y = Math.random() * 256;
-        const bright = Math.random() > 0.5;
-        g.fillStyle = bright ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.065)";
-        g.fillRect(x, y, 2, 1);
-
-        ng.fillStyle = bright ? "rgba(170,145,255,0.22)" : "rgba(90,115,255,0.22)";
-        ng.fillRect(x, y, 2, 2);
-      }
-
-      const map = new THREE.CanvasTexture(c);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(5, 10);
-
-      const bumpMap = new THREE.CanvasTexture(n);
-      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      bumpMap.repeat.set(5, 10);
-      return { map, bumpMap };
-    }
-
-    function makeBallTexture(ball) {
-      const c = document.createElement("canvas");
-      c.width = 256; c.height = 128;
-      const g = c.getContext("2d");
-      if (ball.mode === "pool" && ball.number >= 9) {
-        g.fillStyle = "#f8fafc";
-        g.fillRect(0, 0, 256, 128);
-        g.fillStyle = ball.color;
-        g.fillRect(0, 28, 256, 72);
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.09);
+        gain.gain.setValueAtTime(0.22 * intensity, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
       } else {
-        g.fillStyle = ball.color;
-        g.fillRect(0, 0, 256, 128);
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(120, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       }
-      if (ball.mode === "pool" && ball.number >= 1) {
-        [64, 192].forEach((cx) => {
-          g.beginPath();
-          g.arc(cx, 64, 22, 0, Math.PI * 2);
-          g.fillStyle = "#ffffff";
-          g.fill();
-          g.fillStyle = "#0f172a";
-          g.font = "bold 24px system-ui, sans-serif";
-          g.textAlign = "center";
-          g.textBaseline = "middle";
-          g.fillText(String(ball.number), cx, 65);
-        });
-      }
-      return new THREE.CanvasTexture(c);
+      osc.connect(gain); gain.connect(actx.destination);
+      osc.start(now); osc.stop(now + 0.25);
+    } catch {}
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove("show"), 1600);
+  }
+
+  // Procedural canvas textures for realistic baize & wood
+  function makeBaizeTexture(palette) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = palette.base;
+    g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 4500; i++) {
+      const x = Math.random() * 512, y = Math.random() * 256;
+      g.fillStyle = Math.random() > 0.5 ? palette.hi : palette.lo;
+      g.fillRect(x, y, 2, 1);
     }
+    // Baulk line & D
+    g.strokeStyle = "rgba(255,255,255,0.45)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(128, 0); g.lineTo(128, 256);
+    g.moveTo(128, 128); g.arc(128, 128, 48, -Math.PI/2, Math.PI/2, true);
+    g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
 
-    // =========================================================================
-    // 5. THREE.JS SCENE, TABLE, SHADOW CATCHER & CUE
-    // =========================================================================
-    const mount = document.getElementById("threeMount");
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(46, 1, 10, 9000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.xr.enabled = true;
-    mount.appendChild(renderer.domElement);
+  function makeWoodTexture(dark = "#3b1d12", light = "#6e3b23") {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = dark;
+    g.fillRect(0, 0, 512, 128);
+    for (let y = 0; y < 128; y += 2) {
+      const wave = Math.sin(y * 0.12) * 8;
+      g.fillStyle = (y % 4 === 0) ? light : dark;
+      g.globalAlpha = 0.35;
+      g.fillRect(0, y + wave * 0.1, 512, 1.6);
+    }
+    g.globalAlpha = 1;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
 
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
-    const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
-    keyLight.position.set(220, 1400, 950);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    scene.add(keyLight);
+  function makePoolBallTex(num, color, striped) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = striped ? "#f8fafc" : color;
+    g.fillRect(0, 0, 256, 128);
+    if (striped) {
+      g.fillStyle = color;
+      g.fillRect(0, 32, 256, 64);
+    }
+    if (num > 0) {
+      g.fillStyle = "#ffffff";
+      g.beginPath(); g.arc(128, 64, 24, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#0f172a";
+      g.font = "bold 28px sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(num), 128, 65);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
 
-    const anchorGroup = new THREE.Group();
-    scene.add(anchorGroup);
-    const tableGroup = new THREE.Group();
-    const ballsGroup = new THREE.Group();
-    const aimGroup = new THREE.Group();
-    anchorGroup.add(tableGroup, ballsGroup, aimGroup);
+  // Three.js scene
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(44, mount.clientWidth / mount.clientHeight, 0.05, 50);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(mount.clientWidth, mount.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  mount.appendChild(renderer.domElement);
 
-    const feltTex = makeFeltTextures(FELT_PALETTES.green.base);
-    const feltMat = new THREE.MeshStandardMaterial({
-      map: feltTex.map,
-      bumpMap: feltTex.bumpMap,
-      bumpScale: 1.4,
-      roughness: 0.88,
-      metalness: 0.04
-    });
-    const cushionMat = new THREE.MeshStandardMaterial({ color: FELT_PALETTES.green.cushion, roughness: 0.75 });
-    const shaftMat = new THREE.MeshStandardMaterial({ color: CUE_PALETTES.maple.shaft, roughness: 0.35 });
-    const buttMat = new THREE.MeshStandardMaterial({ color: CUE_PALETTES.maple.butt, roughness: 0.45 });
+  // Studio + overhead table lighting
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.48));
+  const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
+  keyLight.position.set(0.6, 3.6, 1.1);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 0.5; keyLight.shadow.camera.far = 10;
+  keyLight.shadow.camera.left = -2.6; keyLight.shadow.camera.right = 2.6;
+  keyLight.shadow.camera.top = 1.8; keyLight.shadow.camera.bottom = -1.8;
+  scene.add(keyLight);
 
-    let bihZoneMesh = null;
+  const rimLight = new THREE.PointLight(0x38bdf8, 1.2, 8);
+  rimLight.position.set(-2.2, 1.2, -1.4);
+  scene.add(rimLight);
 
-    function buildTable() {
-      while (tableGroup.children.length) tableGroup.remove(tableGroup.children[0]);
+  const tableGroup = new THREE.Group();
+  scene.add(tableGroup);
 
-      // Shadow catcher apron under AR table
-      const catcher = new THREE.Mesh(
-        new THREE.PlaneGeometry(TABLE_W + 620, TABLE_L + 620),
-        new THREE.ShadowMaterial({ opacity: 0.42 })
-      );
-      catcher.rotation.x = -Math.PI / 2;
-      catcher.position.set(0, -24, TABLE_L / 2);
-      catcher.receiveShadow = true;
-      tableGroup.add(catcher);
+  const feltPalettes = {
+    green: { base: "#127a3d", hi: "#22a858", lo: "#0b4f27" },
+    blue: { base: "#134e9e", hi: "#2575d8", lo: "#0a2d5e" },
+    charcoal: { base: "#27303f", hi: "#3b495e", lo: "#151b24" }
+  };
 
-      // Bed
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 24, 24, TABLE_L + 24), feltMat);
-      bed.position.set(0, -12, TABLE_L / 2);
-      bed.receiveShadow = true;
-      tableGroup.add(bed);
+  const feltMat = new THREE.MeshStandardMaterial({ map: makeBaizeTexture(feltPalettes.green), roughness: 0.88, metalness: 0.04 });
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W, 0.08, TABLE_D), feltMat);
+  bed.position.y = -0.04;
+  bed.receiveShadow = true;
+  tableGroup.add(bed);
 
-      // Baulk line & D arc
-      const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
-      const baulkZ = 420;
-      tableGroup.add(new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-TABLE_W / 2 + 12, 0.8, baulkZ),
-          new THREE.Vector3( TABLE_W / 2 - 12, 0.8, baulkZ)
-        ]),
-        lineMat
-      ));
-      const dPts = [];
-      for (let i = 0; i <= 30; i++) {
-        const a = (i / 30) * Math.PI;
-        dPts.push(new THREE.Vector3(Math.cos(a) * 165, 0.8, baulkZ - Math.sin(a) * 165));
+  const woodTex = makeWoodTexture();
+  const railMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.34, metalness: 0.14 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.88 });
+
+  const railLongGeo = new THREE.BoxGeometry(TABLE_W + 0.34, 0.13, 0.16);
+  const railN = new THREE.Mesh(railLongGeo, railMat); railN.position.set(0, 0.025, -TABLE_D/2 - 0.08); railN.castShadow = true; railN.receiveShadow = true;
+  const railS = new THREE.Mesh(railLongGeo, railMat); railS.position.set(0, 0.025, TABLE_D/2 + 0.08); railS.castShadow = true; railS.receiveShadow = true;
+  const railShortGeo = new THREE.BoxGeometry(0.16, 0.13, TABLE_D);
+  const railW = new THREE.Mesh(railShortGeo, railMat); railW.position.set(-TABLE_W/2 - 0.08, 0.025, 0); railW.castShadow = true;
+  const railE = new THREE.Mesh(railShortGeo, railMat); railE.position.set(TABLE_W/2 + 0.08, 0.025, 0); railE.castShadow = true;
+  tableGroup.add(railN, railS, railW, railE);
+
+  // Corner & side brass pocket castings + dark liners
+  const pocketCoords = [
+    [-TABLE_W/2, -TABLE_D/2], [0, -TABLE_D/2 - 0.02], [TABLE_W/2, -TABLE_D/2],
+    [-TABLE_W/2, TABLE_D/2], [0, TABLE_D/2 + 0.02], [TABLE_W/2, TABLE_D/2]
+  ];
+  const linerMat = new THREE.MeshStandardMaterial({ color: 0x05070b, roughness: 0.95 });
+  pocketCoords.forEach(([px, pz]) => {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.03, 24), brassMat);
+    rim.position.set(px, 0.015, pz);
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.04, 24), linerMat);
+    hole.position.set(px, 0.018, pz);
+    tableGroup.add(rim, hole);
+  });
+
+  // Realistic multi-part cue stick
+  const cueGroup = new THREE.Group();
+  const shaftMat = new THREE.MeshStandardMaterial({ color: 0xe6cfa8, roughness: 0.28, metalness: 0.05 });
+  const ferruleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 });
+  const tipMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.85 });
+  const buttMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture("#4a1518", "#8b2635"), roughness: 0.26, metalness: 0.15 });
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.9 });
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0105, 0.88, 20), shaftMat);
+  shaft.rotation.z = Math.PI / 2; shaft.position.x = -0.46; shaft.castShadow = true;
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0062, 0.024, 16), ferruleMat);
+  ferrule.rotation.z = Math.PI / 2; ferrule.position.x = -0.012;
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0058, 0.006, 0.012, 16), tipMat);
+  tip.rotation.z = Math.PI / 2; tip.position.x = 0.004;
+  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.025, 18), jointMat);
+  joint.rotation.z = Math.PI / 2; joint.position.x = -0.91;
+  const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0165, 0.64, 20), buttMat);
+  butt.rotation.z = Math.PI / 2; butt.position.x = -1.24; butt.castShadow = true;
+  cueGroup.add(shaft, ferrule, tip, joint, butt);
+  scene.add(cueGroup);
+
+  // Aim guide line
+  const aimLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]),
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
+  );
+  scene.add(aimLine);
+
+  const ballsGroup = new THREE.Group();
+  scene.add(ballsGroup);
+
+  function clearBallsGroup() {
+    while (ballsGroup.children.length) ballsGroup.remove(ballsGroup.children[0]);
+  }
+
+  function addBallMesh(b, tex = null) {
+    const mat = tex
+      ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.16, metalness: 0.08 })
+      : new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.16, metalness: 0.08 });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.position.set(b.x, BALL_R, b.z);
+    ballsGroup.add(mesh);
+    b.mesh = mesh;
+  }
+
+  function rackBalls() {
+    clearBallsGroup();
+    state.balls = [];
+    const cue = { id: "cue", x: -TABLE_W * 0.28, z: 0, vx: 0, vz: 0, color: "#f8fafc", active: true };
+    state.balls.push(cue);
+    addBallMesh(cue);
+
+    if (state.mode === "snooker") {
+      const startX = TABLE_W * 0.22;
+      const d = BALL_R * 2.06;
+      for (let col = 0; col < 5; col++) {
+        for (let row = 0; row <= col; row++) {
+          const b = { id: `r_${col}_${row}`, x: startX + col * d * 0.866, z: (row - col / 2) * d, vx: 0, vz: 0, color: "#dc2626", active: true };
+          state.balls.push(b); addBallMesh(b);
+        }
       }
-      tableGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(dPts), lineMat));
-
-      // Ball-in-Hand highlight zone
-      const zoneGeo = new THREE.PlaneGeometry(TABLE_W - 36, TABLE_L - 36);
-      zoneGeo.rotateX(-Math.PI / 2);
-      bihZoneMesh = new THREE.Mesh(zoneGeo, new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.22, visible: false }));
-      bihZoneMesh.position.set(0, 1.2, TABLE_L / 2);
-      tableGroup.add(bihZoneMesh);
-
-      // Beveled wood rails
-      const railW = 72, railH = 40;
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x4e2714, roughness: 0.38, metalness: 0.14 });
-      const endGeo = new THREE.BoxGeometry(TABLE_W + railW * 2, railH, railW);
-      const botRail = new THREE.Mesh(endGeo, woodMat); botRail.position.set(0, railH / 2 - 14, -railW / 2); tableGroup.add(botRail);
-      const topRail = new THREE.Mesh(endGeo, woodMat); topRail.position.set(0, railH / 2 - 14, TABLE_L + railW / 2); tableGroup.add(topRail);
-
-      const sideGeo = new THREE.BoxGeometry(railW, railH, TABLE_L);
-      const lRail = new THREE.Mesh(sideGeo, woodMat); lRail.position.set(-TABLE_W / 2 - railW / 2, railH / 2 - 14, TABLE_L / 2); tableGroup.add(lRail);
-      const rRail = new THREE.Mesh(sideGeo, woodMat); rRail.position.set( TABLE_W / 2 + railW / 2, railH / 2 - 14, TABLE_L / 2); tableGroup.add(rRail);
-
-      // Cushions
-      const endCush = new THREE.BoxGeometry(TABLE_W - 84, 22, 16);
-      const bc = new THREE.Mesh(endCush, cushionMat); bc.position.set(0, 11, -6); tableGroup.add(bc);
-      const tc = new THREE.Mesh(endCush, cushionMat); tc.position.set(0, 11, TABLE_L + 6); tableGroup.add(tc);
-
-      const sideCush = new THREE.BoxGeometry(16, 22, TABLE_L / 2 - 84);
-      [TABLE_L * 0.25, TABLE_L * 0.75].forEach((cz) => {
-        const lc = new THREE.Mesh(sideCush, cushionMat); lc.position.set(-TABLE_W / 2 - 6, 11, cz); tableGroup.add(lc);
-        const rc = new THREE.Mesh(sideCush, cushionMat); rc.position.set( TABLE_W / 2 + 6, 11, cz); tableGroup.add(rc);
+      const spots = [
+        ["yellow", 0xeab308, -TABLE_W * 0.28, 0.24],
+        ["green", 0x16a34a, -TABLE_W * 0.28, -0.24],
+        ["brown", 0x92400e, -TABLE_W * 0.28, 0],
+        ["blue", 0x2563eb, 0, 0],
+        ["pink", 0xec4899, TABLE_W * 0.18, 0],
+        ["black", 0x0f172a, TABLE_W * 0.41, 0]
+      ];
+      spots.forEach(([id, color, x, z]) => {
+        const b = { id, x, z, vx: 0, vz: 0, color: `#${color.toString(16).padStart(6, "0")}`, active: true };
+        state.balls.push(b); addBallMesh(b);
       });
-
-      // Pockets + brass rims
-      const holeGeo = new THREE.CylinderGeometry(POCKET_R, POCKET_R * 0.85, 8, 24);
-      const holeMat = new THREE.MeshBasicMaterial({ color: 0x030508 });
-      const rimGeo = new THREE.CylinderGeometry(POCKET_R + 10, POCKET_R + 10, 4, 24);
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.8 });
-      for (const p of POCKETS) {
-        const rim = new THREE.Mesh(rimGeo, rimMat); rim.position.set(p.x, 1.5, p.z); tableGroup.add(rim);
-        const hole = new THREE.Mesh(holeGeo, holeMat); hole.position.set(p.x, 2.5, p.z); tableGroup.add(hole);
+      state.target = "แดง";
+    } else {
+      const startX = TABLE_W * 0.20;
+      const d = BALL_R * 2.06;
+      const palette = ["#eab308","#2563eb","#dc2626","#7c3aed","#f97316","#16a34a","#991b1b","#0f172a","#eab308","#2563eb","#dc2626","#7c3aed","#f97316","#16a34a","#991b1b"];
+      let n = 1;
+      for (let col = 0; col < 5; col++) {
+        for (let row = 0; row <= col; row++) {
+          const colHex = palette[(n - 1) % palette.length];
+          const b = { id: `p_${n}`, x: startX + col * d * 0.866, z: (row - col / 2) * d, vx: 0, vz: 0, color: colHex, active: true };
+          state.balls.push(b);
+          addBallMesh(b, makePoolBallTex(n, colHex, n > 8));
+          n++;
+        }
       }
+      state.target = "ลูกสี";
     }
-    buildTable();
+  }
 
-    // Cue Stick
-    const cueGroup = new THREE.Group();
-    const shaftGeo = new THREE.CylinderGeometry(3.2, 8.6, 860, 16); shaftGeo.rotateX(Math.PI / 2); shaftGeo.translate(0, 0, -430);
-    const buttGeo = new THREE.CylinderGeometry(8.6, 11.8, 360, 16); buttGeo.rotateX(Math.PI / 2); buttGeo.translate(0, 0, -680);
-    const tipMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    tipMesh.position.set(0, 0, -2);
-    cueGroup.add(new THREE.Mesh(shaftGeo, shaftMat), new THREE.Mesh(buttGeo, buttMat), tipMesh);
-    anchorGroup.add(cueGroup);
+  function syncHUD() {
+    const maxP = state.mode === "pool" ? 6 : 2;
+    document.getElementById("roomTxt").textContent = `ห้อง ${state.room}`;
+    document.getElementById("capTxt").textContent = `${state.players.length}/${maxP}`;
+    document.getElementById("turnTxt").textContent = state.phase === "moving" ? "รอหยุดลูก" : (state.turnIdx === 0 ? "ถึงคิวคุณ" : `คิว ${state.players[state.turnIdx]}`);
+    document.getElementById("scoreTxt").textContent = state.scores[0] || 0;
+    document.getElementById("breakTxt").textContent = state.breakScore;
+    document.getElementById("targetTxt").textContent = state.target;
+    document.getElementById("powerTxt").textContent = `${state.power}%`;
+    document.getElementById("btnShoot").disabled = state.phase !== "aim" || state.turnIdx !== 0;
+    document.getElementById("spinPt").style.left = `${50 + state.spin.x * 36}%`;
+    document.getElementById("spinPt").style.top = `${50 + state.spin.y * 36}%`;
+  }
 
-    // Aim lines
-    const aimLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 120)]),
-      new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 22, gapSize: 16 })
-    );
-    const targetLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 120)]),
-      new THREE.LineBasicMaterial({ color: 0xfde047 })
-    );
-    const deflectLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 120)]),
-      new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 14, gapSize: 12 })
-    );
-    const ghostRing = new THREE.Mesh(
-      new THREE.RingGeometry(BALL_R - 2.5, BALL_R, 28).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-    );
-    aimGroup.add(aimLine, targetLine, deflectLine, ghostRing);
+  function shoot() {
+    const cue = state.balls[0];
+    if (!cue || !cue.active || state.phase !== "aim") return;
+    const rad = THREE.MathUtils.degToRad(state.angleDeg);
+    const spd = (state.power / 100) * 0.085;
+    cue.vx = Math.cos(rad) * spd + state.spin.x * 0.008;
+    cue.vz = Math.sin(rad) * spd + state.spin.y * 0.005;
+    state.phase = "moving";
+    state.cueAnim = 1;
+    playFoley("strike", state.power / 100);
+    if (navigator.vibrate) navigator.vibrate(25);
+    syncHUD();
+  }
 
-    function resize() {
-      const r = mount.getBoundingClientRect();
-      camera.aspect = r.width / Math.max(1, r.height);
-      camera.updateProjectionMatrix();
-      renderer.setSize(r.width, r.height);
-    }
-    window.addEventListener("resize", resize);
+  function stepPhysics() {
+    const sub = 8;
+    let moving = false;
+    let potted = 0, cueIn = false;
+    const bx = TABLE_W / 2 - BALL_R, bz = TABLE_D / 2 - BALL_R;
 
-    // =========================================================================
-    // 6. RACKING
-    // =========================================================================
-    const ballGeo = new THREE.SphereGeometry(BALL_R, 26, 26);
+    for (let s = 0; s < sub; s++) {
+      for (const b of state.balls) {
+        if (!b.active) continue;
+        b.x += b.vx; b.z += b.vz;
+        const damp = b.id === "cue" && state.spin.y < 0 ? 0.992 : 0.989;
+        b.vx *= Math.pow(damp, 1 / sub);
+        b.vz *= Math.pow(damp, 1 / sub);
+        if (Math.hypot(b.vx, b.vz) < 0.00025) { b.vx = 0; b.vz = 0; } else moving = true;
 
-    function addBall(opts) {
-      const b = {
-        id: opts.id,
-        mode: opts.mode,
-        type: opts.type,
-        number: opts.number || 0,
-        name: opts.name,
-        pts: opts.pts || 1,
-        color: opts.color,
-        x: opts.x,
-        z: opts.z,
-        vx: 0,
-        vz: 0,
-        rolling: false,
-        spotX: opts.x,
-        spotZ: opts.z,
-        potted: false,
-        mesh: null
-      };
-      const mesh = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ map: makeBallTexture(b), roughness: 0.16, metalness: 0.08 }));
-      mesh.position.set(b.x, BALL_R, b.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      ballsGroup.add(mesh);
-      b.mesh = mesh;
-      state.balls.push(b);
-      return b;
-    }
+        if (b.x < -bx) { b.x = -bx; b.vx = Math.abs(b.vx) * 0.85; playFoley("rail", 0.35); }
+        if (b.x > bx) { b.x = bx; b.vx = -Math.abs(b.vx) * 0.85; playFoley("rail", 0.35); }
+        if (b.z < -bz) { b.z = -bz; b.vz = Math.abs(b.vz) * 0.85; playFoley("rail", 0.35); }
+        if (b.z > bz) { b.z = bz; b.vz = -Math.abs(b.vz) * 0.85; playFoley("rail", 0.35); }
 
-    function rackGame() {
-      while (ballsGroup.children.length) ballsGroup.remove(ballsGroup.children[0]);
-      state.balls = [];
-      state.breakPts = 0;
-      state.phase = "AIMING";
-      state.turnTime = 30;
-      state.spinX = 0;
-      state.spinY = 0;
-
-      if (state.mode === "snooker") {
-        state.cueBall = addBall({ id: "cue", mode: "snooker", type: "cue", name: "ขาว", color: "#f8fafc", x: 30, z: 485 });
-        const spots = [
-          ["yellow", 165, 420], ["green", -165, 420], ["brown", 0, 420],
-          ["blue", 0, 1000], ["pink", 0, 1520], ["black", 0, 1825]
-        ];
-        spots.forEach(([t, x, z]) => addBall({ id: t, mode: "snooker", type: t, name: SNOOKER_META[t].name, pts: SNOOKER_META[t].pts, color: SNOOKER_META[t].color, x, z }));
-        let idx = 1;
-        for (let r = 0; r < 5; r++) {
-          for (let c = 0; c <= r; c++) {
-            addBall({
-              id: `red_${idx++}`, mode: "snooker", type: "red", name: "แดง", pts: 1, color: "#dc2626",
-              x: (c - r / 2) * BALL_R * 2.04, z: 1520 + BALL_R * 2.15 + r * BALL_R * 1.76
-            });
+        for (const [px, pz] of pocketCoords) {
+          if (Math.hypot(b.x - px, b.z - pz) < BALL_R * 2.15) {
+            b.active = false; b.mesh.visible = false; b.vx = b.vz = 0;
+            playFoley("pocket", 0.8);
+            if (b.id === "cue") cueIn = true; else potted++;
           }
         }
-        state.snookerTarget = "red";
+      }
+      for (let i = 0; i < state.balls.length; i++) {
+        const a = state.balls[i]; if (!a.active) continue;
+        for (let j = i + 1; j < state.balls.length; j++) {
+          const b = state.balls[j]; if (!b.active) continue;
+          const dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz), minD = BALL_R * 2;
+          if (dist > 0 && dist < minD) {
+            const nx = dx / dist, nz = dz / dist, ov = (minD - dist) * 0.5;
+            a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
+            const imp = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+            if (imp < 0) {
+              a.vx += imp * nx * 0.95; a.vz += imp * nz * 0.95;
+              b.vx -= imp * nx * 0.95; b.vz -= imp * nz * 0.95;
+              playFoley("ball", Math.min(1, Math.abs(imp) * 14));
+            }
+          }
+        }
+      }
+    }
+
+    for (const b of state.balls) {
+      if (!b.active) continue;
+      b.mesh.position.set(b.x, BALL_R, b.z);
+      b.mesh.rotation.z -= b.vx * 2.4;
+      b.mesh.rotation.x += b.vz * 2.4;
+    }
+
+    if (state.phase === "moving" && !moving) {
+      if (cueIn) {
+        const cue = state.balls[0];
+        cue.active = true; cue.mesh.visible = true; cue.x = -TABLE_W * 0.28; cue.z = 0;
+        state.breakScore = 0;
+        state.turnIdx = (state.turnIdx + 1) % state.players.length;
+        showToast("ลูกขาวลงหลุม — คืนกล้องหาลูกขาว");
+      } else if (potted > 0) {
+        state.scores[state.turnIdx] = (state.scores[state.turnIdx] || 0) + potted;
+        state.breakScore += potted;
       } else {
-        state.cueBall = addBall({ id: "cue", mode: "pool", type: "cue", name: "ขาว", color: "#f8fafc", x: 0, z: 460 });
-        const order = [1, 9, 2, 3, 8, 10, 11, 4, 14, 5, 6, 15, 13, 12, 7];
-        let k = 0;
-        for (let r = 0; r < 5; r++) {
-          for (let c = 0; c <= r; c++) {
-            const num = order[k++];
-            const type = num === 8 ? "eight" : (num >= 9 ? "stripe" : "solid");
-            addBall({
-              id: `p_${num}`, mode: "pool", type, number: num, name: `ลูก ${num}`, pts: 1, color: POOL_COLORS[num],
-              x: (c - r / 2) * BALL_R * 2.04, z: 1480 + r * BALL_R * 1.76
-            });
-          }
-        }
-      }
-      syncHUD();
-    }
-
-    // =========================================================================
-    // 7. 8-SUBSTEPPED PHYSICS, SPIN CURVE & CUSHION THROW
-    // =========================================================================
-    function isMyTurn() {
-      return state.turnIdx === 0 || !state.botEnabled;
-    }
-
-    function computeRay() {
-      const cb = state.cueBall;
-      if (!cb || cb.potted) return null;
-      const dx = Math.sin(state.angle);
-      const dz = Math.cos(state.angle);
-      const minX = -TABLE_W / 2 + BALL_R, maxX = TABLE_W / 2 - BALL_R;
-      const minZ = BALL_R, maxZ = TABLE_L - BALL_R;
-
-      let tWall = Infinity;
-      if (dx > 1e-5) tWall = Math.min(tWall, (maxX - cb.x) / dx);
-      if (dx < -1e-5) tWall = Math.min(tWall, (minX - cb.x) / dx);
-      if (dz > 1e-5) tWall = Math.min(tWall, (maxZ - cb.z) / dz);
-      if (dz < -1e-5) tWall = Math.min(tWall, (minZ - cb.z) / dz);
-
-      let tBall = Infinity, hit = null;
-      const hitD = BALL_R * 2;
-      for (const b of state.balls) {
-        if (b === cb || b.potted) continue;
-        const ox = b.x - cb.x, oz = b.z - cb.z;
-        const proj = ox * dx + oz * dz;
-        if (proj <= 0) continue;
-        const perp2 = ox * ox + oz * oz - proj * proj;
-        if (perp2 < hitD * hitD) {
-          const t = proj - Math.sqrt(hitD * hitD - perp2);
-          if (t >= 0 && t < tBall) { tBall = t; hit = b; }
-        }
-      }
-
-      if (hit && tBall < tWall) {
-        const gx = cb.x + dx * tBall, gz = cb.z + dz * tBall;
-        const nx = (hit.x - gx) / hitD, nz = (hit.z - gz) / hitD;
-        const dot = dx * nx + dz * nz;
-        const throwAngle = state.spinX * 0.08;
-        const cosT = Math.cos(throwAngle), sinT = Math.sin(throwAngle);
-        const tx = nx * cosT - nz * sinT, tz = nx * sinT + nz * cosT;
-        return {
-          sx: cb.x, sz: cb.z, ex: gx, ez: gz, hit,
-          tdx: tx, tdz: tz,
-          cdx: dx - dot * nx, cdz: dz - dot * nz
-        };
-      }
-      return { sx: cb.x, sz: cb.z, ex: cb.x + dx * tWall, ez: cb.z + dz * tWall, hit: null };
-    }
-
-    function shootCue(isBot = false) {
-      if (state.phase !== "AIMING") return;
-      if (!isBot && state.botEnabled && state.turnIdx !== 0) return;
-      audio.unlock();
-      state.phase = "SHOOTING";
-      state.shotAnim = 0;
-      state.firstHit = null;
-      state.pottedThisShot = [];
-      syncHUD();
-    }
-
-    function launchCue() {
-      const cb = state.cueBall;
-      const spd = 340 + state.power * 2380;
-      cb.vx = Math.sin(state.angle) * spd;
-      cb.vz = Math.cos(state.angle) * spd;
-      cb.rolling = false;
-      state.camShake = state.power * 11;
-      audio.cueHit(state.power);
-      CueARRelayStub.send({ type: "shot", angle: state.angle, power: state.power, spinX: state.spinX, spinY: state.spinY });
-      state.phase = "SIMULATING";
-      syncHUD();
-    }
-
-    function stepPhysics(dt) {
-      if (state.phase === "SHOOTING") {
-        state.shotAnim += dt * 7.2;
-        if (state.shotAnim >= 1) launchCue();
-        return;
-      }
-      if (state.phase !== "SIMULATING") return;
-
-      const subSteps = 8;
-      const subDt = dt / subSteps;
-
-      for (let s = 0; s < subSteps; s++) {
-        for (const b of state.balls) {
-          if (b.potted) continue;
-          const spd = Math.hypot(b.vx, b.vz);
-          if (spd > 0.2) {
-            // Side spin curve on cue ball
-            if (b === state.cueBall && Math.abs(state.spinX) > 0.02) {
-              const perpX = -b.vz / spd, perpZ = b.vx / spd;
-              const curve = state.spinX * 185 * subDt;
-              b.vx += perpX * curve;
-              b.vz += perpZ * curve;
-            }
-
-            b.x += b.vx * subDt;
-            b.z += b.vz * subDt;
-
-            if (b.mesh) {
-              const axis = new THREE.Vector3(b.vz, 0, -b.vx).normalize();
-              if (axis.lengthSq() > 0.001) b.mesh.rotateOnWorldAxis(axis, (spd * subDt) / BALL_R);
-            }
-
-            // Sliding-to-rolling friction + Follow/Draw modifier
-            let decel = b.rolling ? 115 : 220;
-            if (b === state.cueBall && state.firstHit) {
-              decel += state.spinY > 0 ? -45 : (state.spinY < 0 ? 75 : 0);
-            }
-            const nextSpd = Math.max(0, spd * Math.pow(0.988, subDt * 60) - Math.max(40, decel) * subDt);
-            if (nextSpd < 3.5) {
-              b.vx = b.vz = 0;
-              b.rolling = false;
-            } else {
-              const ratio = nextSpd / spd;
-              b.vx *= ratio;
-              b.vz *= ratio;
-              if (nextSpd < 620) b.rolling = true;
-            }
-          }
-
-          // Pockets
-          for (const p of POCKETS) {
-            if (Math.hypot(p.x - b.x, p.z - b.z) < (p.corner ? POCKET_R * 1.04 : POCKET_R * 0.95)) {
-              b.potted = true; b.vx = b.vz = 0;
-              if (b.mesh) b.mesh.visible = false;
-              state.pottedThisShot.push(b);
-              audio.pocketDrop();
-              break;
-            }
-          }
-          if (b.potted) continue;
-
-          // Cushions + spin throw
-          const minX = -TABLE_W / 2 + BALL_R, maxX = TABLE_W / 2 - BALL_R;
-          const minZ = BALL_R, maxZ = TABLE_L - BALL_R;
-          const nearPocket = POCKETS.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < POCKET_R * 1.32);
-          if (!nearPocket) {
-            if (b.x < minX) {
-              b.x = minX;
-              b.vx = Math.abs(b.vx) * 0.84;
-              if (b === state.cueBall) b.vz += state.spinX * 95;
-              audio.railHit(Math.abs(b.vx) / 1800);
-            } else if (b.x > maxX) {
-              b.x = maxX;
-              b.vx = -Math.abs(b.vx) * 0.84;
-              if (b === state.cueBall) b.vz -= state.spinX * 95;
-              audio.railHit(Math.abs(b.vx) / 1800);
-            }
-            if (b.z < minZ) {
-              b.z = minZ;
-              b.vz = Math.abs(b.vz) * 0.84;
-              audio.railHit(Math.abs(b.vz) / 1800);
-            } else if (b.z > maxZ) {
-              b.z = maxZ;
-              b.vz = -Math.abs(b.vz) * 0.84;
-              audio.railHit(Math.abs(b.vz) / 1800);
-            }
-          }
-        }
-
-        // Ball-ball collisions
-        for (let i = 0; i < state.balls.length; i++) {
-          const a = state.balls[i];
-          if (a.potted) continue;
-          for (let j = i + 1; j < state.balls.length; j++) {
-            const b = state.balls[j];
-            if (b.potted) continue;
-            const dx = b.x - a.x, dz = b.z - a.z;
-            const dist = Math.hypot(dx, dz);
-            const minD = BALL_R * 2;
-            if (dist > 0.0001 && dist < minD) {
-              if (!state.firstHit) {
-                if (a === state.cueBall) state.firstHit = b;
-                else if (b === state.cueBall) state.firstHit = a;
-              }
-              const ov = (minD - dist) * 0.5;
-              const nx = dx / dist, nz = dz / dist;
-              a.x -= nx * ov; a.z -= nz * ov;
-              b.x += nx * ov; b.z += nz * ov;
-              const relN = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
-              if (relN < 0) {
-                const imp = -1.94 * relN * 0.5;
-                a.vx -= imp * nx; a.vz -= imp * nz;
-                b.vx += imp * nx; b.vz += imp * nz;
-                audio.ballHit(Math.abs(relN) / 1800);
-              }
-            }
-          }
-        }
-      }
-
-      for (const b of state.balls) {
-        if (b.mesh && !b.potted) b.mesh.position.set(b.x, BALL_R, b.z);
-      }
-
-      if (!state.balls.some((b) => !b.potted && (Math.abs(b.vx) > 0.2 || Math.abs(b.vz) > 0.2))) {
-        resolveTurn();
-      }
-    }
-
-    function nextTurn() {
-      if (state.players.length > 1) {
+        state.breakScore = 0;
         state.turnIdx = (state.turnIdx + 1) % state.players.length;
       }
-      state.turnTime = 30;
-    }
-
-    function finishMatch(winnerName, reason) {
-      state.phase = "FINISHED";
-      document.getElementById("endTitle").textContent = `${winnerName} ชนะ!`;
-      document.getElementById("endReason").textContent = reason;
-      document.getElementById("endScores").innerHTML = [...state.players]
-        .sort((a, b) => b.score - a.score)
-        .map((p, idx) => `<div class="player-chip" style="justify-content:space-between">${idx + 1}. ${p.name}<strong>${p.score}</strong></div>`)
-        .join("");
-      document.getElementById("endModal").classList.add("open");
-    }
-
-    function resolveTurn() {
-      const active = state.players[state.turnIdx] || state.players[0];
-      const cuePotted = state.pottedThisShot.some((b) => b.type === "cue");
-      const objPotted = state.pottedThisShot.filter((b) => b.type !== "cue");
-
-      if (state.mode === "snooker") {
-        const redsLeft = state.balls.filter((b) => b.type === "red" && !b.potted).length;
-        let foul = false, foulPts = 4, msg = "";
-        if (cuePotted) { foul = true; msg = "ฟาวล์! ลูกขาวลงหลุม (+4)"; }
-        else if (!state.firstHit) { foul = true; msg = "ฟาวล์! แทงไม่โดนลูกเป้า (+4)"; }
-        else if (state.snookerTarget === "red" && state.firstHit.type !== "red") { foul = true; foulPts = Math.max(4, state.firstHit.pts); msg = `ฟาวล์! (+${foulPts})`; }
-
-        objPotted.forEach((b) => {
-          if (b.type !== "red" && (redsLeft > 0 || foul || state.snookerTarget === "any_color")) {
-            b.potted = false; b.x = b.spotX; b.z = b.spotZ;
-            if (b.mesh) { b.mesh.visible = true; b.mesh.position.set(b.x, BALL_R, b.z); }
-          }
-        });
-
-        if (foul) {
-          state.breakPts = 0;
-          if (state.players.length > 1) state.players[(state.turnIdx + 1) % state.players.length].score += foulPts;
-          nextTurn();
-          if (cuePotted) {
-            state.cueBall.potted = false; state.cueBall.x = 0; state.cueBall.z = 300;
-            if (state.cueBall.mesh) { state.cueBall.mesh.visible = true; state.cueBall.mesh.position.set(0, BALL_R, 300); }
-          }
-          state.phase = "BALL_IN_HAND";
-          showToast(msg + " — คืนกล้องหาลูกขาว");
-        } else if (objPotted.length > 0) {
-          let gain = 0; objPotted.forEach((b) => { gain += b.pts; });
-          active.score += gain;
-          state.breakPts += gain;
-          state.snookerTarget = state.snookerTarget === "red" ? "any_color" : (redsLeft > 0 ? "red" : (COLOR_ORDER.find((c) => state.balls.some((b) => b.type === c && !b.potted)) || null));
-          if (!state.snookerTarget) {
-            finishMatch(active.name, `เก็บครบเฟรม • ${active.score} แต้ม`);
-            return;
-          }
-          state.phase = "AIMING";
-          showToast(`${active.name} ลงหลุม +${gain}`);
-        } else {
-          state.breakPts = 0;
-          nextTurn();
-          state.phase = "AIMING";
-        }
-      } else {
-        const eightPotted = state.pottedThisShot.some((b) => b.type === "eight");
-        if (eightPotted) {
-          const rem = active.group ? state.balls.filter((b) => b.type === active.group && !b.potted).length : 0;
-          if (!cuePotted && rem === 0) finishMatch(active.name, "ปิดลูกดำ 8 ถูกต้อง!");
-          else {
-            const opp = state.players.find((p) => p !== active) || active;
-            finishMatch(opp.name, `${active.name} ทำลูกดำ 8 ฟาวล์`);
-          }
-          return;
-        }
-        if (cuePotted || !state.firstHit) {
-          if (cuePotted) {
-            state.cueBall.potted = false; state.cueBall.x = 0; state.cueBall.z = 460;
-            if (state.cueBall.mesh) { state.cueBall.mesh.visible = true; state.cueBall.mesh.position.set(0, BALL_R, 460); }
-          }
-          nextTurn();
-          state.phase = "BALL_IN_HAND";
-          showToast("ฟาวล์! คืนกล้องหาลูกขาว (Ball-in-Hand)");
-        } else if (objPotted.length > 0) {
-          const valid = objPotted.filter((b) => b.type !== "eight");
-          if (!active.group && valid[0]) {
-            active.group = valid[0].type;
-            if (state.players.length === 2) {
-              state.players[(state.turnIdx + 1) % 2].group = active.group === "solid" ? "stripe" : "solid";
-            }
-          }
-          active.score += valid.length;
-          state.phase = "AIMING";
-          showToast(`${active.name} ลง +${valid.length} ลูก`);
-        } else {
-          nextTurn();
-          state.phase = "AIMING";
-        }
-      }
-
+      state.phase = "aim"; state.spin = { x: 0, y: 0 };
       syncHUD();
-      CueARRelayStub.send({ type: "turn", turnIdx: state.turnIdx, players: state.players, snookerTarget: state.snookerTarget });
-
-      if (state.botEnabled && state.turnIdx > 0 && state.phase === "AIMING") {
+      if (state.turnIdx > 0) {
         setTimeout(() => {
-          if (!state.botEnabled || state.turnIdx === 0 || state.phase !== "AIMING") return;
-          const targets = state.balls.filter((b) => b.type !== "cue" && !b.potted);
-          if (!targets.length) return;
-          const pick = targets[Math.floor(Math.random() * Math.min(4, targets.length))];
-          state.angle = Math.atan2(pick.x - state.cueBall.x, pick.z - state.cueBall.z) + (Math.random() - 0.5) * 0.06;
-          state.power = 0.52 + Math.random() * 0.35;
-          document.getElementById("rngPower").value = Math.round(state.power * 100);
-          document.getElementById("lblPower").textContent = Math.round(state.power * 100) + "%";
-          shootCue(true);
-        }, 1100);
-      }
-    }
-
-    // =========================================================================
-    // 8. VISUALS, CAMERA & AR
-    // =========================================================================
-    function updateVisuals() {
-      bihZoneMesh.visible = state.phase === "BALL_IN_HAND";
-      const showAim = state.phase === "AIMING";
-      aimGroup.visible = showAim;
-
-      if (showAim) {
-        const ray = computeRay();
-        if (ray) {
-          const y = BALL_R * 0.65;
-          aimLine.geometry.setFromPoints([new THREE.Vector3(ray.sx, y, ray.sz), new THREE.Vector3(ray.ex, y, ray.ez)]);
-          aimLine.computeLineDistances();
-          ghostRing.position.set(ray.ex, 1.5, ray.ez);
-          if (ray.hit) {
-            targetLine.visible = true; deflectLine.visible = true;
-            targetLine.geometry.setFromPoints([
-              new THREE.Vector3(ray.hit.x, y, ray.hit.z),
-              new THREE.Vector3(ray.hit.x + ray.tdx * 260, y, ray.hit.z + ray.tdz * 260)
-            ]);
-            deflectLine.geometry.setFromPoints([
-              new THREE.Vector3(ray.ex, y, ray.ez),
-              new THREE.Vector3(ray.ex + ray.cdx * 160, y, ray.ez + ray.cdz * 160)
-            ]);
-            deflectLine.computeLineDistances();
-          } else {
-            targetLine.visible = false; deflectLine.visible = false;
+          if (state.turnIdx > 0 && state.phase === "aim") {
+            state.angleDeg = (Math.random() - 0.5) * 28;
+            state.power = 48 + Math.floor(Math.random() * 40);
+            shoot();
           }
-        }
-      }
-
-      const showCue = (state.phase === "AIMING" || state.phase === "SHOOTING") && state.cueBall && !state.cueBall.potted;
-      cueGroup.visible = showCue;
-      if (showCue) {
-        const cb = state.cueBall;
-        let pull = 18 + state.power * 72;
-        if (state.phase === "SHOOTING") {
-          const p = state.shotAnim;
-          pull = p < 0.35 ? pull + (p / 0.35) * 32 : (pull + 32) * (1 - (p - 0.35) / 0.65);
-        }
-        const dist = BALL_R + pull;
-        cueGroup.position.set(
-          cb.x - Math.sin(state.angle) * dist + Math.cos(state.angle) * state.spinX * 6,
-          BALL_R + state.spinY * 6,
-          cb.z - Math.cos(state.angle) * dist - Math.sin(state.angle) * state.spinX * 6
-        );
-        cueGroup.rotation.set(0.06, state.angle, 0);
+        }, 1200);
       }
     }
+  }
 
-    function updateCamera(dt) {
-      if (renderer.xr.isPresenting) return;
-      if (state.cameraMode === "top") {
-        camera.position.set(0, 2700, TABLE_L / 2);
-        camera.lookAt(0, 0, TABLE_L / 2);
-        return;
-      }
-      if (state.cameraMode === "orbit") {
-        const r = 1650;
-        camera.position.set(Math.sin(state.orbitYaw) * r, 960, TABLE_L / 2 - Math.cos(state.orbitYaw) * r);
-        camera.lookAt(0, 0, TABLE_L / 2);
-        return;
-      }
-      const cb = state.cueBall;
-      if (!cb) return;
-      const yaw = state.angle + state.gyroYawOffset;
-      const lerp = 1 - Math.exp(-dt * 10);
-      const sx = (Math.random() - 0.5) * state.camShake;
-      const sy = (Math.random() - 0.5) * state.camShake;
-      state.camShake *= 0.84;
+  function updateCueAndCamera() {
+    const cue = state.balls[0];
+    const rad = THREE.MathUtils.degToRad(state.angleDeg);
+    const showCue = cue && cue.active && state.phase === "aim" && state.turnIdx === 0;
+    cueGroup.visible = showCue;
+    aimLine.visible = showCue;
 
-      state.camPos.x += (cb.x - Math.sin(yaw) * 490 - state.camPos.x) * lerp;
-      state.camPos.z += (cb.z - Math.cos(yaw) * 490 - state.camPos.z) * lerp;
-      state.camPos.y += (320 - state.camPos.y) * lerp;
-      camera.position.set(state.camPos.x + sx, state.camPos.y + sy, state.camPos.z);
-      camera.lookAt(cb.x + Math.sin(yaw) * 460, 0, cb.z + Math.cos(yaw) * 460);
+    if (showCue) {
+      const pull = (state.power / 100) * 0.24 - state.cueAnim * 0.28;
+      state.cueAnim = Math.max(0, state.cueAnim - 0.14);
+      const dist = BALL_R + 0.03 + pull;
+      cueGroup.position.set(cue.x - Math.cos(rad) * dist, BALL_R + state.spin.y * 0.012, cue.z - Math.sin(rad) * dist);
+      cueGroup.rotation.y = -rad;
+
+      const pts = aimLine.geometry.attributes.position;
+      pts.setXYZ(0, cue.x, BALL_R, cue.z);
+      pts.setXYZ(1, cue.x + Math.cos(rad) * 1.45, BALL_R, cue.z + Math.sin(rad) * 1.45);
+      pts.needsUpdate = true;
     }
 
-    // =========================================================================
-    // 9. HUD, MODALS, AR & INPUT
-    // =========================================================================
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    const targetPos = new THREE.Vector3();
+    const lookAtPos = cue && cue.active ? new THREE.Vector3(cue.x * 0.4, 0, cue.z * 0.4) : new THREE.Vector3(0, 0, 0);
+    if (state.camMode === 1) {
+      targetPos.set(0, 4.4, 0.01);
+    } else if (state.camMode === 2) {
+      targetPos.set(0, 2.35, 3.05);
+    } else if (cue && cue.active) {
+      targetPos.set(cue.x - Math.cos(rad) * 1.75, 0.72, cue.z - Math.sin(rad) * 1.75);
+      lookAtPos.set(cue.x + Math.cos(rad) * 0.6, BALL_R, cue.z + Math.sin(rad) * 0.6);
+    } else {
+      targetPos.set(0, 2.7, 2.8);
     }
+    camera.position.lerp(targetPos, 0.08);
+    camera.lookAt(lookAtPos);
+  }
 
-    function spawnBubble(sender, text) {
-      const wrap = document.getElementById("chatBubbles");
-      const b = document.createElement("div");
-      b.className = "chat-bubble";
-      b.innerHTML = `<strong style="color:var(--gold)">${sender}:</strong> ${text}`;
-      wrap.appendChild(b);
-      setTimeout(() => b.remove(), 3100);
+  function animate() {
+    stepPhysics();
+    updateCueAndCamera();
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+
+  // Controls
+  document.getElementById("angleRange").addEventListener("input", (e) => { state.angleDeg = parseFloat(e.target.value); });
+  document.getElementById("powerRange").addEventListener("input", (e) => { state.power = parseInt(e.target.value, 10); syncHUD(); });
+  document.getElementById("btnShoot").addEventListener("click", shoot);
+  document.getElementById("btnCam").addEventListener("click", () => {
+    state.camMode = (state.camMode + 1) % 3;
+    showToast(["มุมตามไม้คิว", "มุมด้านบน (Top-Down)", "มุมอิสระ (Orbit)"][state.camMode]);
+  });
+
+  document.getElementById("btnAR").addEventListener("click", async (e) => {
+    if (!state.arActive) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        video.srcObject = stream; video.classList.add("active"); state.arActive = true;
+        e.currentTarget.classList.add("active"); showToast("เปิดกล้อง AR แล้ว");
+      } catch { showToast("เปิดกล้องไม่ได้ (ใช้ฉากสตูดิโอ)"); }
+    } else {
+      (video.srcObject?.getTracks() || []).forEach(t => t.stop());
+      video.classList.remove("active"); state.arActive = false; e.currentTarget.classList.remove("active");
     }
+  });
 
-    function syncHUD() {
-      const cap = state.mode === "pool" ? 6 : 2;
-      document.getElementById("hudRoom").textContent = `ห้อง ${state.room}`;
-      document.getElementById("hudCap").textContent = `${state.players.length}/${cap}`;
-      document.getElementById("hudTimer").textContent = `${Math.max(0, state.turnTime)}s`;
+  // Spin modal
+  const spinModal = document.getElementById("spinModal");
+  const spinPad = document.getElementById("spinPad");
+  const spinMarker = document.getElementById("spinMarker");
+  function setMarker(x, y) { spinMarker.style.left = `${50 + x * 42}%`; spinMarker.style.top = `${50 + y * 42}%`; }
+  document.getElementById("openSpin").addEventListener("click", () => { state.draftSpin = { ...state.spin }; setMarker(state.draftSpin.x, state.draftSpin.y); spinModal.classList.add("open"); });
+  document.getElementById("closeSpin").addEventListener("click", () => spinModal.classList.remove("open"));
+  spinPad.addEventListener("pointerdown", (e) => {
+    const r = spinPad.getBoundingClientRect();
+    state.draftSpin.x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+    state.draftSpin.y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+    setMarker(state.draftSpin.x, state.draftSpin.y);
+  });
+  document.getElementById("spinZero").addEventListener("click", () => { state.draftSpin = { x: 0, y: 0 }; setMarker(0, 0); });
+  document.getElementById("spinOk").addEventListener("click", () => { state.spin = { ...state.draftSpin }; spinModal.classList.remove("open"); syncHUD(); });
 
-      const active = state.players[state.turnIdx] || state.players[0];
-      document.getElementById("hudTurn").textContent =
-        state.phase === "SIMULATING" ? "รอหยุดลูก" : (state.turnIdx === 0 ? "ถึงคิวคุณ" : `คิว ${active.name}`);
+  // Style modal
+  const styleModal = document.getElementById("styleModal");
+  document.getElementById("btnStyle").addEventListener("click", () => styleModal.classList.add("open"));
+  document.getElementById("closeStyle").addEventListener("click", () => styleModal.classList.remove("open"));
+  document.getElementById("applyStyle").addEventListener("click", () => {
+    state.felt = document.getElementById("feltSel").value;
+    state.cueStyle = document.getElementById("cueSel").value;
+    feltMat.map = makeBaizeTexture(feltPalettes[state.felt]); feltMat.needsUpdate = true;
+    const buttPal = {
+      rosewood: ["#4a1518", "#8b2635"],
+      ebony: ["#111318", "#d4af37"],
+      carbon: ["#1e293b", "#475569"]
+    }[state.cueStyle];
+    buttMat.map = makeWoodTexture(buttPal[0], buttPal[1]); buttMat.needsUpdate = true;
+    styleModal.classList.remove("open");
+    showToast("อัปเดตผิวโต๊ะและไม้คิวแล้ว");
+  });
 
-      const me = state.players[0];
-      document.getElementById("hudScore").textContent = me.score;
+  // Lobby modal
+  const lobbyModal = document.getElementById("lobbyModal");
+  document.getElementById("btnLobby").addEventListener("click", () => lobbyModal.classList.add("open"));
+  document.getElementById("closeLobby").addEventListener("click", () => lobbyModal.classList.remove("open"));
+  document.getElementById("joinBtn").addEventListener("click", () => {
+    state.mode = document.getElementById("modeSel").value;
+    state.room = (document.getElementById("roomInp").value || "420737").slice(0, 6);
+    state.scores = [0, 0]; state.breakScore = 0; state.turnIdx = 0;
+    rackBalls(); syncHUD(); lobbyModal.classList.remove("open");
+    showToast(`เข้าห้อง ${state.room}`);
+  });
 
-      if (state.mode === "snooker") {
-        document.getElementById("hudMidLabel").textContent = "เบรก";
-        document.getElementById("hudMidVal").textContent = state.breakPts;
-        const meta = SNOOKER_META[state.snookerTarget] || SNOOKER_META.red;
-        document.getElementById("hudTarget").textContent = state.snookerTarget === "any_color" ? "ลูกสี" : meta.name;
-      } else {
-        document.getElementById("hudMidLabel").textContent = "กลุ่ม";
-        document.getElementById("hudMidVal").textContent = me.group === "solid" ? "ทึบ" : (me.group === "stripe" ? "ลาย" : "เปิด");
-        document.getElementById("hudTarget").textContent = me.group === "solid" ? "ลูกทึบ" : (me.group === "stripe" ? "ลูกลาย" : "ดำ 8");
-      }
+  window.addEventListener("resize", () => {
+    camera.aspect = mount.clientWidth / mount.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+  });
 
-      document.getElementById("playersStrip").innerHTML = state.players.map((p, i) =>
-        `<div class="player-chip ${i === state.turnIdx ? "active" : ""}">${p.name}: <strong>${p.score}</strong></div>`
-      ).join("");
-
-      document.getElementById("bihBar").classList.toggle("open", state.phase === "BALL_IN_HAND");
-      document.getElementById("btnShoot").disabled = state.phase !== "AIMING" || (state.botEnabled && state.turnIdx !== 0);
-
-      const dot = document.getElementById("spinMiniDot");
-      dot.style.left = `${50 + state.spinX * 36}%`;
-      dot.style.top = `${50 - state.spinY * 36}%`;
-    }
-
-    // Turn timer
-    setInterval(() => {
-      if (state.phase === "AIMING" || state.phase === "BALL_IN_HAND") {
-        state.turnTime--;
-        if (state.turnTime <= 0) {
-          nextTurn();
-          state.phase = "AIMING";
-          showToast("หมดเวลา 30 วินาที — ตัดคิว");
-        }
-        syncHUD();
-      }
-    }, 1000);
-
-    // Controls
-    const rngAngle = document.getElementById("rngAngle");
-    rngAngle.addEventListener("input", (e) => {
-      if (state.lockAim) return;
-      state.angle = (parseFloat(e.target.value) * Math.PI) / 180;
-    });
-
-    const rngPower = document.getElementById("rngPower");
-    rngPower.addEventListener("input", (e) => {
-      state.power = parseInt(e.target.value, 10) / 100;
-      document.getElementById("lblPower").textContent = `${e.target.value}%`;
-    });
-
-    document.getElementById("btnShoot").addEventListener("click", () => shootCue(false));
-    document.getElementById("btnLockAim").addEventListener("click", (e) => {
-      state.lockAim = !state.lockAim;
-      e.currentTarget.classList.toggle("active", state.lockAim);
-      showToast(state.lockAim ? "ล็อกแนวเล็งแล้ว" : "ปลดล็อกแนวเล็ง");
-    });
-
-    document.getElementById("btnRecover").addEventListener("click", () => {
-      state.cameraMode = "follow";
-      document.getElementById("btnCam").textContent = "🎥";
-      state.camPos.x = state.cueBall.x - Math.sin(state.angle) * 490;
-      state.camPos.z = state.cueBall.z - Math.cos(state.angle) * 490;
-      showToast("คืนกล้องหาลูกขาว");
-    });
-
-    const camCycle = ["follow", "top", "orbit"];
-    const camIcons = { follow: "🎥", top: "🦅", orbit: "🔄" };
-    document.getElementById("btnCam").addEventListener("click", () => {
-      const next = camCycle[(camCycle.indexOf(state.cameraMode) + 1) % camCycle.length];
-      state.cameraMode = next;
-      document.getElementById("btnCam").textContent = camIcons[next];
-      showToast(`มุมกล้อง: ${next === "follow" ? "ตามไม้คิว" : (next === "top" ? "ด้านบน" : "อิสระ")}`);
-    });
-
-    // AR + WebXR hit-test attempt + fallback
-    const arVideo = document.getElementById("arCamera");
-    const arDrawer = document.getElementById("arDrawer");
-    let arStream = null;
-
-    document.getElementById("btnAR").addEventListener("click", async (e) => {
-      if (!state.arActive) {
-        if (navigator.xr && navigator.xr.isSessionSupported) {
-          try {
-            const ok = await navigator.xr.isSessionSupported("immersive-ar");
-            if (ok && !state.xrSession) {
-              state.xrSession = await navigator.xr.requestSession("immersive-ar", { optionalFeatures: ["hit-test", "dom-overlay"], domOverlay: { root: document.getElementById("viewport") } });
-              renderer.xr.setSession(state.xrSession);
-              state.arActive = true;
-              arDrawer.classList.add("open");
-              e.currentTarget.classList.add("active");
-              showToast("เปิด WebXR AR สำเร็จ");
-              return;
-            }
-          } catch (_) {}
-        }
-        try {
-          arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-          arVideo.srcObject = arStream;
-          arVideo.classList.add("active");
-          state.arActive = true;
-          arDrawer.classList.add("open");
-          e.currentTarget.classList.add("active");
-          showToast("เปิดกล้อง AR Pass-Through");
-        } catch (_) {
-          arDrawer.classList.toggle("open");
-          showToast("ใช้โหมดปรับวางโต๊ะ 3D");
-        }
-      } else {
-        if (state.xrSession) { await state.xrSession.end().catch(() => {}); state.xrSession = null; }
-        if (arStream) { arStream.getTracks().forEach((t) => t.stop()); arStream = null; }
-        arVideo.classList.remove("active");
-        arDrawer.classList.remove("open");
-        state.arActive = false;
-        e.currentTarget.classList.remove("active");
-      }
-    });
-
-    // AR Calibration sliders
-    function applyAnchor() {
-      const s = parseFloat(document.getElementById("rngScale").value);
-      const r = parseFloat(document.getElementById("rngRot").value);
-      const x = parseFloat(document.getElementById("rngX").value);
-      const z = parseFloat(document.getElementById("rngZ").value);
-      const y = parseFloat(document.getElementById("rngY").value);
-      anchorGroup.scale.setScalar(s);
-      anchorGroup.rotation.y = (r * Math.PI) / 180;
-      anchorGroup.position.set(x, y, z);
-      document.getElementById("lblScale").textContent = `${Math.round(s * 100)}%`;
-      document.getElementById("lblRot").textContent = `${r}°`;
-      document.getElementById("lblXZ").textContent = `${x}, ${z}`;
-      document.getElementById("lblY").textContent = `${y}`;
-    }
-    ["rngScale", "rngRot", "rngX", "rngZ", "rngY"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", () => {
-        if (!state.arAnchorLocked) applyAnchor();
-      });
-    });
-
-    document.getElementById("btnAnchorLock").addEventListener("click", (e) => {
-      state.arAnchorLocked = !state.arAnchorLocked;
-      e.currentTarget.textContent = state.arAnchorLocked ? "🔒 ล็อกแล้ว" : "🔓 ล็อกจุดยึด";
-      e.currentTarget.classList.toggle("active", state.arAnchorLocked);
-    });
-
-    document.getElementById("btnGyro").addEventListener("click", async (e) => {
-      if (!state.gyroEnabled && typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        try {
-          const perm = await DeviceOrientationEvent.requestPermission();
-          if (perm !== "granted") { showToast("ไม่ได้รับสิทธิ์ไจโร"); return; }
-        } catch (_) {}
-      }
-      state.gyroEnabled = !state.gyroEnabled;
-      e.currentTarget.classList.toggle("active", state.gyroEnabled);
-      showToast(state.gyroEnabled ? "เปิดไจโรแพนกล้อง" : "ปิดไจโร");
-    });
-
-    window.addEventListener("deviceorientation", (ev) => {
-      if (!state.gyroEnabled || typeof ev.gamma !== "number") return;
-      state.gyroYawOffset = (ev.gamma / 45) * 0.32;
-    });
-
-    // Ball-in-Hand placement on table
-    const raycaster = new THREE.Raycaster();
-    const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -BALL_R);
-    let dragging = false, lastX = 0;
-
-    mount.addEventListener("pointerdown", (e) => {
-      audio.unlock();
-      if (state.phase === "BALL_IN_HAND") {
-        const rect = mount.getBoundingClientRect();
-        const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-        raycaster.setFromCamera(ndc, camera);
-        const pt = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(tablePlane, pt)) {
-          state.cueBall.x = Math.max(-TABLE_W / 2 + BALL_R * 1.4, Math.min(TABLE_W / 2 - BALL_R * 1.4, pt.x));
-          const maxZ = state.mode === "snooker" ? 420 : TABLE_L - BALL_R * 1.6;
-          state.cueBall.z = Math.max(BALL_R * 1.6, Math.min(maxZ, pt.z));
-          state.cueBall.mesh.position.set(state.cueBall.x, BALL_R, state.cueBall.z);
-        }
-        return;
-      }
-      dragging = true;
-      lastX = e.clientX;
-    });
-
-    window.addEventListener("pointermove", (e) => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      lastX = e.clientX;
-      if (state.cameraMode === "orbit") state.orbitYaw += dx * 0.008;
-      else if (!state.lockAim && state.phase === "AIMING") {
-        state.angle += dx * 0.0038;
-        rngAngle.value = (((state.angle * 180) / Math.PI + 180) % 360) - 180;
-      }
-    });
-    window.addEventListener("pointerup", () => { dragging = false; });
-
-    document.getElementById("btnConfirmBIH").addEventListener("click", () => {
-      state.phase = "AIMING";
-      syncHUD();
-      showToast("ยืนยันตำแหน่งลูกขาวแล้ว");
-    });
-
-    // Spin modal
-    const spinModal = document.getElementById("spinModal");
-    const spinPad = document.getElementById("spinPad");
-    const spinMarker = document.getElementById("spinMarker");
-    function paintSpinMarker(x, y) {
-      spinMarker.style.left = `${50 + x * 42}%`;
-      spinMarker.style.top = `${50 - y * 42}%`;
-      const vDesc = y > 0.2 ? "ตาม (Follow)" : (y < -0.2 ? "ดึงกลับ (Draw)" : "กลาง");
-      const hDesc = x > 0.2 ? "ไซด์ขวา" : (x < -0.2 ? "ไซด์ซ้าย" : "");
-      document.getElementById("spinDesc").textContent = hDesc ? `${vDesc} + ${hDesc}` : vDesc;
-    }
-    document.getElementById("btnSpinOpen").addEventListener("click", () => {
-      state.draftSpinX = state.spinX; state.draftSpinY = state.spinY;
-      paintSpinMarker(state.draftSpinX, state.draftSpinY);
-      spinModal.classList.add("open");
-    });
-    document.getElementById("closeSpin").addEventListener("click", () => spinModal.classList.remove("open"));
-    spinPad.addEventListener("pointerdown", (e) => {
-      const r = spinPad.getBoundingClientRect();
-      state.draftSpinX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
-      state.draftSpinY = Math.max(-1, Math.min(1, (0.5 - (e.clientY - r.top) / r.height) * 2));
-      paintSpinMarker(state.draftSpinX, state.draftSpinY);
-    });
-    document.getElementById("btnSpinCenter").addEventListener("click", () => {
-      state.draftSpinX = 0; state.draftSpinY = 0; paintSpinMarker(0, 0);
-    });
-    document.getElementById("btnSpinApply").addEventListener("click", () => {
-      state.spinX = state.draftSpinX; state.spinY = state.draftSpinY;
-      spinModal.classList.remove("open");
-      syncHUD();
-    });
-
-    // Lobby modal
-    const lobbyModal = document.getElementById("lobbyModal");
-    document.getElementById("btnLobby").addEventListener("click", () => {
-      document.getElementById("lobbyPlayers").innerHTML = state.players.map((p) => `<div class="player-chip">${p.name} (${p.score})</div>`).join("");
-      lobbyModal.classList.add("open");
-    });
-    document.getElementById("closeLobby").addEventListener("click", () => lobbyModal.classList.remove("open"));
-    document.getElementById("btnJoinCreate").addEventListener("click", () => {
-      state.mode = document.getElementById("selMode").value;
-      state.room = (document.getElementById("inpRoom").value || "420737").slice(0, 6);
-      const nick = (document.getElementById("inpNick").value || "คุณ").trim();
-      const cap = state.mode === "pool" ? 6 : 2;
-      state.players = [{ name: nick, score: 0, group: null }, { name: "อาร์ต", score: 0, group: null }].slice(0, cap);
-      state.turnIdx = 0;
-      CueARRelayStub.connect(state.room);
-      CueARRelayStub.send({ type: "room_sync", mode: state.mode, players: state.players, turnIdx: 0 });
-      rackGame();
-      lobbyModal.classList.remove("open");
-      showToast(`เข้าห้อง ${state.room} (${state.mode.toUpperCase()})`);
-    });
-
-    // Quick Chat
-    const chatModal = document.getElementById("chatModal");
-    document.getElementById("btnChatOpen").addEventListener("click", () => chatModal.classList.add("open"));
-    document.getElementById("closeChat").addEventListener("click", () => chatModal.classList.remove("open"));
-    document.querySelectorAll(".qchat").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const msg = btn.textContent.trim();
-        const sender = state.players[0].name;
-        spawnBubble(sender, msg);
-        CueARRelayStub.send({ type: "chat", sender, msg });
-        chatModal.classList.remove("open");
-      });
-    });
-
-    // Settings
-    const settingsModal = document.getElementById("settingsModal");
-    document.getElementById("btnSettings").addEventListener("click", () => settingsModal.classList.add("open"));
-    document.getElementById("closeSettings").addEventListener("click", () => settingsModal.classList.remove("open"));
-    document.getElementById("selFelt").addEventListener("change", (e) => {
-      state.feltKey = e.target.value;
-      const pal = FELT_PALETTES[state.feltKey];
-      const tex = makeFeltTextures(pal.base);
-      feltMat.map = tex.map; feltMat.bumpMap = tex.bumpMap; feltMat.needsUpdate = true;
-      cushionMat.color.set(pal.cushion);
-    });
-    document.getElementById("selCue").addEventListener("change", (e) => {
-      state.cueKey = e.target.value;
-      const pal = CUE_PALETTES[state.cueKey];
-      shaftMat.color.setHex(pal.shaft); buttMat.color.setHex(pal.butt);
-    });
-    document.getElementById("btnSound").addEventListener("click", (e) => {
-      audio.soundEnabled = !audio.soundEnabled;
-      e.currentTarget.textContent = audio.soundEnabled ? "🔊 เสียง: เปิด" : "🔇 เสียง: ปิด";
-      e.currentTarget.classList.toggle("active", audio.soundEnabled);
-    });
-    document.getElementById("btnHaptic").addEventListener("click", (e) => {
-      audio.hapticEnabled = !audio.hapticEnabled;
-      e.currentTarget.textContent = audio.hapticEnabled ? "📳 สั่น: เปิด" : "📴 สั่น: ปิด";
-      e.currentTarget.classList.toggle("active", audio.hapticEnabled);
-    });
-    document.getElementById("btnBot").addEventListener("click", (e) => {
-      state.botEnabled = !state.botEnabled;
-      e.currentTarget.textContent = state.botEnabled ? "🤖 บอท AI: เปิด" : "🤖 บอท AI: ปิด";
-      e.currentTarget.classList.toggle("active", state.botEnabled);
-    });
-    function resetFrame() {
-      document.getElementById("endModal").classList.remove("open");
-      settingsModal.classList.remove("open");
-      state.players.forEach((p) => { p.score = 0; p.group = null; });
-      state.turnIdx = 0;
-      rackGame();
-    }
-    document.getElementById("btnNewRack").addEventListener("click", resetFrame);
-    document.getElementById("btnRematch").addEventListener("click", resetFrame);
-    document.getElementById("btnEndLobby").addEventListener("click", () => {
-      document.getElementById("endModal").classList.remove("open");
-      lobbyModal.classList.add("open");
-    });
-    document.getElementById("btnConcede").addEventListener("click", () => {
-      settingsModal.classList.remove("open");
-      const opp = state.players[1] || { name: "คู่แข่ง" };
-      finishMatch(opp.name, `${state.players[0].name} ยอมแพ้เฟรม`);
-    });
-
-    // Relay incoming messages
-    function handleRelay(msg) {
-      if (!msg || msg.room !== state.room) return;
-      if (msg.type === "chat") spawnBubble(msg.sender, msg.msg);
-      if (msg.type === "shot" && state.phase === "AIMING") {
-        state.angle = msg.angle; state.power = msg.power; state.spinX = msg.spinX; state.spinY = msg.spinY;
-        shootCue(true);
-      }
-      if (msg.type === "room_sync") {
-        state.mode = msg.mode; state.players = msg.players; state.turnIdx = msg.turnIdx;
-        rackGame();
-      }
-    }
-    if (CueARRelayStub.channel) CueARRelayStub.channel.onmessage = (ev) => handleRelay(ev.data);
-    CueARRelayStub.onMessage = handleRelay;
-
-    // Main loop
-    let lastTs = 0;
-    function tick(ts) {
-      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
-      lastTs = ts;
-      stepPhysics(dt);
-      updateCamera(dt);
-      updateVisuals();
-      renderer.render(scene, camera);
-      requestAnimationFrame(tick);
-    }
-
-    window.addEventListener("load", () => {
-      resize();
-      rackGame();
-      requestAnimationFrame(tick);
-    });
-  })();
-  </script>
+  rackBalls();
+  syncHUD();
+  animate();
+})();
+</script>
 </body>
 </html>
+"""
+with open("cuear_ultra.html", "w", encoding="utf-8") as f:
+    f.write(html)
+print("Saved cuear_ultra.html", len(html))
